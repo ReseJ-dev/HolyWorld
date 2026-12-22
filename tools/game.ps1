@@ -1,4 +1,4 @@
-param([ValidateSet('Smoke','Sync','Test','Negative','Replay','Play')]$Mode='Test',[switch]$Classic)
+param([ValidateSet('Smoke','Sync','Test','Negative','Replay','Display','Play')]$Mode='Test',[switch]$Classic)
 $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot\.."
 $folder='.local/runtime-hd'
@@ -40,4 +40,3 @@ if ($Mode -eq 'Play') {
     Set-Location $root
     & $exe -t .
 } else {Invoke-HolyTest "tests/$Mode"}
-
