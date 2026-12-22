@@ -52,6 +52,23 @@ U0 TestHw() {
   HwUntil(&a,60);
   CheckHw(!a.closed && !a.wet && !HwChange(&a,0,0) && HwPending(&a)==-1,"single execution");
   CheckHw(!HwBrush(&a,8234,1,0) && !HwScenario(&a,TRUE),"immutable start");
+  // Only test slots are damaged. The previous generation must survive.
+  FileWrite(x,"bad",3); FileWrite(y,"bad",3);
+  HwInit(&a); HwUntil(&a,10); HwSlotIO(&a,TRUE,x,y);
+  HwUntil(&a,20); HwSlotIO(&a,TRUE,x,y);
+  FileWrite(y,"bad",3);
+  CheckHw(HwSlotIO(&b,FALSE,x,y) && b.tick==10,"truncated slot");
+  a.version=999;
+  CheckHw(!HwSlotIO(&a,TRUE,x,y),"reject unknown version");
+  CheckHw(HwSlotIO(&b,FALSE,x,y) && b.tick==10,"recover prior version");
+  HwInit(&a);
+  HwQueue(&a,10,HW_OPEN); HwQueue(&a,10,HW_CLOSE);
+  HwUntil(&a,11);
+  CheckHw(a.closed && a.revision==1,"same tick order");
+  HwInit(&a); a.closed=1;
+  HwQueue(&a,30,HW_OPEN); a.reserve[0]=1000;
+  HwUntil(&a,200);
+  CheckHw(!a.closed && !a.contact && !a.departed,"open without demand");
   if (!errors) "HOLYWORLD_TESTS_PASS\n";
 }
 TestHw;
