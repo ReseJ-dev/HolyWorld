@@ -1,0 +1,11 @@
+Smoke exit=0
+HOLYWORLD_TESTS_PASS
+Negative exit=1
+HOLYWORLD_EXPECTED_FAILURE
+Test exit=0
+contact 124 rev 1
+Checked economy, isolation, snapshots, replay and editor. Errors: 0
+HOLYWORLD_TESTS_PASS
+Replay exit=0
+Dry arrival 88, rain arrival 112, delay 24, wood returned 152
+HOLYWORLD_TESTS_PASS
