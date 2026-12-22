@@ -1,5 +1,6 @@
 #include "T:/Civ/src/World.HC"
 #include "T:/Civ/src/Save.HC"
+#include "T:/Civ/src/Scenario.HC"
 HwWorld a,b;
 I64 errors=0;
 U0 CheckHw(Bool ok,U8 *label) {
@@ -38,6 +39,19 @@ U0 TestHw() {
   CheckHw(!a.departed,"no phantom trade");
   HwInit(&a); a.families[0]=0; HwUntil(&a,150);
   CheckHw(!a.cart && !a.departed,"no workers");
+  HwInit(&a); a.closed=1;
+  MemCpy(&b,&a,sizeof(HwWorld));
+  CheckHw(HwBrush(&b,8235,0,0) && b.pos==8235 && a.pos==8236,"copy");
+  CheckHw(!HwBrush(&b,8235,1,0) && !HwBrush(&b,HW_FORD,2,0),"protected");
+  CheckHw(HwBrush(&b,8234,1,0) && !HwPass(&b,8234),"water");
+  CheckHw(HwBrush(&b,8234,2,0) && HwPass(&b,8234),"land");
+  HwQueue(&a,80,HW_OPEN); HwQueue(&a,50,HW_RAIN); HwQueue(&a,50,HW_CLOSE);
+  CheckHw(HwPending(&a)==1 && HwPending(&a,1)==2,"stable order");
+  CheckHw(HwChange(&a,1,0) && !HwChange(&a,1,60),"cancel");
+  CheckHw(HwChange(&a,0,60) && !HwChange(&a,0,-1),"reschedule");
+  HwUntil(&a,60);
+  CheckHw(!a.closed && !a.wet && !HwChange(&a,0,0) && HwPending(&a)==-1,"single execution");
+  CheckHw(!HwBrush(&a,8234,1,0) && !HwScenario(&a,TRUE),"immutable start");
   if (!errors) "HOLYWORLD_TESTS_PASS\n";
 }
 TestHw;
