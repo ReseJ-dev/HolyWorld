@@ -1,5 +1,8 @@
 HwWorld game;
 HwWorld draft;
+HwWorld originHw,playbackHw;
+I64 stopHw=-1;
+U64 expectedHw;
 I64 brushHw=0,campHw=0,cmdHw=-1;
 U8 *brushName[4]={"Camp","Water","Land","Fertile"};
 U8 *noticeHw="";
@@ -88,6 +91,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
   GrPrint(dc,520,336,"D Rain demo");
   GrPrint(dc,520,352,"E Edit");
   GrPrint(dc,520,368,"Q Quit");
+  GrPrint(dc,520,384,"V Replay");
   if (toolHw==2) {
     BoxHw(dc,512,24,128,384,1);
     dc->color=15;
@@ -130,6 +134,7 @@ U0 EditKeyHw(I64 ch) {
   if (ch==CH_ESC) {toolHw=0; return;}
   if (ch=='e') {
     MemCpy(&game,&draft,sizeof(HwWorld));
+    MemCpy(&originHw,&game,sizeof(HwWorld));
     toolHw=0; noticeHw="Start ready"; return;
   }
   if (ch=='\t') campHw=1-n;
@@ -171,7 +176,9 @@ U0 HwPlay() {
   I64 ch,sc,msg,i,p,x,y;
   F64 next=tS;
   HwInit(&game);
+  MemCpy(&originHw,&game,sizeof(HwWorld));
   SettingsPush; AutoComplete; WinBorder; WinMax; DocCursor; DocClear;
+  MenuPush("HolyWorld { Pause(,' '); Exit(,'q'); }");
   Fs->draw_it=&DrawHw;
   while (TRUE) {
     msg=ScanMsg(&ch,&sc,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
@@ -198,6 +205,13 @@ U0 HwPlay() {
       if (ch=='n' || ch=='d') {
         HwInit(&game); toolHw=0; pauseHw=1;
         if (ch=='d') {HwQueue(&game,54,HW_RAIN); pauseHw=0;}
+        MemCpy(&originHw,&game,sizeof(HwWorld)); stopHw=-1;
+      }
+      if (ch=='v' && game.tick>originHw.tick && stopHw<0 &&
+          HwReplayFrom(&originHw,&game,&playbackHw)) {
+        stopHw=game.tick; expectedHw=HwCheck(&game);
+        MemCpy(&game,&playbackHw,sizeof(HwWorld));
+        pauseHw=0; toolHw=0; noticeHw="Replaying";
       }
       if (ch=='e' && !game.tick) {
         pauseHw=1; MemCpy(&draft,&game,sizeof(HwWorld));
@@ -223,7 +237,10 @@ U0 HwPlay() {
       }
       if (ch=='l') {
         pauseHw=1; toolHw=0; noticeHw="No save";
-        if (HwSlotIO(&game,FALSE)) noticeHw="Loaded";
+        if (HwSlotIO(&game,FALSE)) {
+          noticeHw="Loaded"; stopHw=-1;
+          MemCpy(&originHw,&game,sizeof(HwWorld));
+        }
       }
       if (ch=='+' || ch=='=') zoomHw=MinI64(16,zoomHw*2);
       if (ch=='-') zoomHw=MaxI64(4,zoomHw/2);
@@ -236,8 +253,12 @@ U0 HwPlay() {
       if (!pauseHw) HwStep(&game);
       next=tS+0.125/speedHw;
     }
+    if (stopHw>=0 && game.tick>=stopHw) {
+      pauseHw=1; stopHw=-1; noticeHw="Replay differs";
+      if (HwCheck(&game)==expectedHw) noticeHw="Replay OK";
+    }
     Sleep(5);
   }
-  Fs->draw_it=NULL; SettingsPop;
+  Fs->draw_it=NULL; MenuPop; SettingsPop;
   ExitAiwnios;
 }

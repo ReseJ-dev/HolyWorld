@@ -1,7 +1,7 @@
 #include "T:/Civ/src/World.HC"
 #include "T:/Civ/src/Save.HC"
 #include "T:/Civ/src/Scenario.HC"
-HwWorld a,b;
+HwWorld a,b,played;
 I64 errors=0;
 U0 CheckHw(Bool ok,U8 *label) {
   if (!ok) {errors++; "FAIL %s\n",label;}
@@ -69,6 +69,14 @@ U0 TestHw() {
   HwQueue(&a,30,HW_OPEN); a.reserve[0]=1000;
   HwUntil(&a,200);
   CheckHw(!a.closed && !a.contact && !a.departed,"open without demand");
+  HwInit(&a); HwQueue(&a,54,HW_RAIN);
+  HwUntil(&a,30); MemCpy(&b,&a,sizeof(HwWorld));
+  HwUntil(&a,42); HwQueue(&a,120,HW_CLOSE);
+  HwUntil(&a,125); HwQueue(&a,135,HW_OPEN);
+  HwUntil(&a,180);
+  CheckHw(HwReplayFrom(&b,&a,&played),"start replay");
+  HwUntil(&played,180);
+  CheckHw(!MemCmp(&a,&played,sizeof(HwWorld)),"replay live interventions");
   if (!errors) "HOLYWORLD_TESTS_PASS\n";
 }
 TestHw;

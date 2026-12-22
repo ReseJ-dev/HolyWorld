@@ -1,4 +1,16 @@
 // Stable command ID = insertion index. Cancelled slots stay in the log.
+// The checkpoint already contains pending commands. Append only newer IDs.
+Bool HwReplayFrom(HwWorld *start,HwWorld *end,HwWorld *out) {
+  I64 i;
+  if (out==start || out==end || start->tick>end->tick ||
+      start->count>end->count || start->version!=end->version) return FALSE;
+  MemCpy(out,start,sizeof(HwWorld));
+  for (i=start->count;i<end->count;i++) {
+    if (!HwQueue(out,end->due[i],end->kind[i])) return FALSE;
+    if (end->status[i]==2) out->status[i]=2;
+  }
+  return TRUE;
+}
 Bool HwChange(HwWorld *w,I64 id,I64 date) {
   if (id<0 || id>=w->count || w->status[id]) return FALSE;
   if (!date) w->status[id]=2;
