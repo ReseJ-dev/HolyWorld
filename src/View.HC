@@ -187,6 +187,9 @@ U0 DrawHw(CTask *task,CDC *dc) {
     LabelHw(dc,520,176,"Camp %d",selHw+1);
     LabelHw(dc,520,192,"Wood %d",w->wood[selHw]);
     LabelHw(dc,520,208,"Keep %d",w->reserve[selHw]);
+  } else if (selHw==3) {
+    LabelHw(dc,520,176,"River ford");
+    LabelHw(dc,520,192,"Barrier %d",w->closed);
   } else {
     LabelHw(dc,520,176,"Cart 01");
     LabelHw(dc,520,192,"Grain %d",w->load);
@@ -222,7 +225,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
     LabelHw(dc,520,208,"K Close +60");
     LabelHw(dc,520,226,"R Rain +60");
     LabelHw(dc,520,250,"T Next event");
-    LabelHw(dc,520,268,"[ ] Date +/-");
+    LabelHw(dc,520,268,"[ -     ] +");
     LabelHw(dc,520,286,"X Cancel");
     LabelHw(dc,520,312,"S Save start");
     LabelHw(dc,520,330,"L Load start");
@@ -292,6 +295,7 @@ I64 PanelHw(I64 x,I64 sc) {
   if (toolHw==2) {
     if (sc>=48 && sc<156) return ButtonHw("\tcgwfp",(sc-48)/18);
     if (sc>=162 && sc<234) return ButtonHw("bokr",(sc-162)/18);
+    if (sc>=260 && sc<278 && x<575) return '[';
     if (sc>=242 && sc<296) return ButtonHw("t]x",(sc-242)/18);
     if (sc>=304 && sc<340) return ButtonHw("sl",(sc-304)/18);
     if (sc>=346 && sc<364) return 'e';
@@ -302,8 +306,14 @@ I64 PanelHw(I64 x,I64 sc) {
   }
   return 0;
 }
+I64 TileHw(I64 x,I64 y) {
+  x=cxHw+x/zoomHw-256/zoomHw;
+  y=cyHw+(y-24)/zoomHw-192/zoomHw;
+  if (x<0 || x>=128 || y<0 || y>=128) return -1;
+  return y*128+x;
+}
 U0 HwPlay() {
-  I64 ch,sc,msg,i,p,x,y;
+  I64 ch,sc,msg,i,p;
   F64 next=tS;
   HwInit(&game);
   MemCpy(&originHw,&game,sizeof(HwWorld));
@@ -321,21 +331,29 @@ U0 HwPlay() {
       sc=0; msg=MSG_KEY_DOWN;
     }
     if (msg==MSG_MS_L_DOWN && ch<512 && sc>=24 && sc<408) {
-      x=cxHw+ch/zoomHw-256/zoomHw;
-      y=cyHw+(sc-24)/zoomHw-192/zoomHw;
-      p=y*128+x;
+      p=TileHw(ch,sc);
       if (toolHw==2) {
         noticeHw="Invalid tile";
-        if (x>=0 && x<128 && y>=0 && y<128 && HwBrush(&draft,p,brushHw,campHw))
+        if (p>=0 && HwBrush(&draft,p,brushHw,campHw))
           noticeHw="Placed";
       } else if (toolHw==1) {
         if (HwQueue(&game,game.tick+1,HW_RAIN)) toolHw=0;
         else noticeHw="Queue full";
       } else {
         selHw=2;
+        if (p>=0 && game.terrain[p]==3) selHw=3;
         for(i=0;i<2;i++)
           if (Abs(ch-XHw(game.camp[i]))<16 && Abs(sc-YHw(game.camp[i]))<18) selHw=i;
       }
+    }
+    if (msg==MSG_KEY_DOWN) {
+      sc&=255;
+      if (ch=='+' || ch=='=') zoomHw=MinI64(16,zoomHw*2);
+      if (ch=='-') zoomHw=MaxI64(4,zoomHw/2);
+      if (sc==SC_CURSOR_LEFT) cxHw=MaxI64(0,cxHw-2);
+      if (sc==SC_CURSOR_RIGHT) cxHw=MinI64(127,cxHw+2);
+      if (sc==SC_CURSOR_UP) cyHw=MaxI64(0,cyHw-2);
+      if (sc==SC_CURSOR_DOWN) cyHw=MinI64(127,cyHw+2);
     }
     if (msg==MSG_KEY_DOWN && toolHw==2) EditKeyHw(ch);
     else if (msg==MSG_KEY_DOWN) {
@@ -380,12 +398,7 @@ U0 HwPlay() {
           MemCpy(&originHw,&game,sizeof(HwWorld));
         }
       }
-      if (ch=='+' || ch=='=') zoomHw=MinI64(16,zoomHw*2);
-      if (ch=='-') zoomHw=MaxI64(4,zoomHw/2);
-      if (sc==SC_CURSOR_LEFT) cxHw=MaxI64(0,cxHw-2);
-      if (sc==SC_CURSOR_RIGHT) cxHw=MinI64(127,cxHw+2);
-      if (sc==SC_CURSOR_UP) cyHw=MaxI64(0,cyHw-2);
-      if (sc==SC_CURSOR_DOWN) cyHw=MinI64(127,cyHw+2);
+
     }
     if (tS>=next) {
       if (!pauseHw) HwStep(&game);

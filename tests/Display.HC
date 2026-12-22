@@ -49,6 +49,8 @@ U0 DisplayHw() {
   InitViewHw;
   for(z=4;z<=16;z*=2) {
     zoomHw=z;
+    HwInit(&draft);
+    if (!HwBrush(&draft,TileHw(XHw(8237),YHw(8237)),0,0) || draft.pos!=8237) return;
     DrawHw(Fs,dc);
     if (GrPeek0(dc,GR_WIDTH-1,64*HW_SCALE)==8) n++;
   }
@@ -64,6 +66,7 @@ U0 DisplayHw() {
   }
   MemCpy(&draft,&game,sizeof(HwWorld));
   toolHw=2; DrawHw(Fs,dc);
+  if (PanelHw(540,268)!='[' || PanelHw(600,268)!=']') return;
   if (PanelHw(550,170)!='b' || PanelHw(550,372)!=CH_ESC) return;
   "Framebuffer %dx%d, pitch %d, zoom checks %d, subpixel pairs %d\n",
     dc->width,dc->height,dc->width_internal,n,detail;
