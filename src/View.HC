@@ -12,7 +12,7 @@ U8 *eventHw[10]={"","Ford opened","Ford closed","Rain upstream","Grain loaded","
 // native screen DC, including one-device-pixel details and font contours.
 #define HW_SCALE (GR_WIDTH/640)
 CDC *hwGlyph[128];
-CDC *hwPine[17];
+
 U0 InitGlyphsHw() {
   I64 ch,x,y,i,j,a,b,c,d,e;
   U64 bits;
@@ -63,43 +63,10 @@ U0 BoxHw(CDC *dc,I64 x,I64 y,I64 a,I64 b,I64 c) {
 }
 I64 XHw(I64 p) {return 256+(p%128-cxHw)*zoomHw;}
 I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
-U0 InitPineHw(I64 z) {
-  I64 i,r,j,x=z,y=2*z+z/2;
-  CDC *dc=DCNew(2*z,y+1);
-  hwPine[z]=dc;
-  MemSet(dc->body,TRANSPARENT,dc->width_internal*dc->height);
-  dc->color=6; GrRect(dc,x-1,y-z,3,z);
-  dc->color=0; GrRect(dc,x+2,y-z,1,z);
-  for(i=0;i<z*2;i++) {
-    r=MinI64(z-1,i/3+i%(z/2)/2);
-    j=y-2*z-z/2+i;
-    dc->color=0; GrRect(dc,x-r,j,2*r+1,1);
-    dc->color=10; GrRect(dc,x-r,j,r+1,1);
-    if (r>1) {dc->color=2; GrRect(dc,x,j,r,1);}
-  }
-}
+#include "T:/Civ/src/Landscape.HC"
 U0 InitViewHw() {
   InitGlyphsHw;
-  if (HW_SCALE==2) {InitPineHw(4); InitPineHw(8); InitPineHw(16);}
-}
-// Round land/water corners without moving the ford or changing passability.
-U0 BankHw(CDC *dc,HwWorld *w,I64 p,I64 x,I64 y,I64 z) {
-  I64 i,j,side=0,edge=0;
-  if (p<128 || p>=HW_N-128 || p%128==0 || p%128==127) return;
-  if (w->terrain[p-1]==1) side=-1;
-  if (w->terrain[p+1]==1) side=1;
-  if (w->terrain[p-128]==1) edge=-1;
-  if (w->terrain[p+128]==1) edge=1;
-  if (!side || !edge) return;
-  x*=2; y=2*y+48;
-  if (edge>0) y+=2*z-1;
-  for(i=0;i<z;i++) {
-    j=x;
-    if (side>0) j+=z+i;
-    dc->color=9; GrRect(dc,j,y-i*edge,z-i,1);
-    if (side<0) j+=z-i-1;
-    dc->color=0; GrPlot(dc,j,y-i*edge);
-  }
+  if (HW_SCALE==2) InitLandscapeHw;
 }
 U0 DrawHw(CTask *task,CDC *dc) {
   I64 x,y,p,i,j,k,c,z=zoomHw,u,v;
@@ -107,6 +74,8 @@ U0 DrawHw(CTask *task,CDC *dc) {
   if (!task) return;
   if (toolHw==2) w=&draft;
   BoxHw(dc,0,0,640,480,0);
+  if (HW_SCALE==2) LandscapeHw(dc,w,z);
+  else {
   for(y=0;y<384;y+=z)
     for(x=0;x<512;x+=z) {
       u=cxHw+(x-256)/z; v=cyHw+(y-192)/z;
@@ -129,9 +98,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
           BoxHw(dc,x,y+25,z,1,14);
           BoxHw(dc,x,y+23+z,z,1,14);
         }
-        if (HW_SCALE==2 && !k && Abs(u-64)<10) BankHw(dc,w,p,x,y,z);
-        if (k==2 && HW_SCALE==2) GrBlot(dc,2*x,2*y+47-z/2,hwPine[z]);
-        else if (k==2) {
+        if (k==2) {
           BoxHw(dc,x+z/2,y+24,2,z,6);
           BoxHw(dc,x,y+24,z-1,z/2+1,0);
           BoxHw(dc,x+1,y+23,z-2,z/2,10);
@@ -141,6 +108,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
         if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
       }
     }
+  }
   for(i=0;i<2;i++) {
     x=XHw(w->camp[i]); y=YHw(w->camp[i]);
     if (x>30 && x<480 && y>65 && y<365) {
