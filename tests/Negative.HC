@@ -1,0 +1,3 @@
+if (20+22==43) "HOLYWORLD_TESTS_PASS\n";
+else "HOLYWORLD_EXPECTED_FAILURE\n";
+ExitAiwnios;
