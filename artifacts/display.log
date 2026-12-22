@@ -1,0 +1,19 @@
+Display exit=0
+Framebuffer 1280x960, pitch 1280, zoom checks 3, subpixel pairs 3949
+HOLYWORLD_TESTS_PASS
+Test exit=0
+contact 124 rev 1
+Checked economy, isolation, snapshots, replay and editor. Errors: 0
+HOLYWORLD_TESTS_PASS
+Replay exit=0
+Dry arrival 88, rain arrival 112, delay 24, wood returned 152
+HOLYWORLD_TESTS_PASS
+Smoke exit=0
+HOLYWORLD_TESTS_PASS
+Display -Classic exit=0
+Framebuffer 640x480, pitch 640, zoom checks 3, subpixel pairs 0
+HOLYWORLD_TESTS_PASS
+Test -Classic exit=0
+contact 124 rev 1
+Checked economy, isolation, snapshots, replay and editor. Errors: 0
+HOLYWORLD_TESTS_PASS
