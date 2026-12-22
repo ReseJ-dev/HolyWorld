@@ -24,10 +24,22 @@ U0 DrawHw(CTask *task,CDC *dc) {
       if (u>=0 && u<128 && v>=0 && v<128) {
         p=v*128+u; k=w->terrain[p];
         c=2;
-        if (k==1) c=1;
+        if (k==1) {
+          c=1;
+          if (u>0 && u<127 && (w->terrain[p-1]!=1 || w->terrain[p+1]!=1)) c=9;
+        }
         if (k==4) c=10;
         if (k==3) {c=6; if (HwBlocked(w)) c=9;}
         BoxHw(dc,x,y+24,z,z,c);
+        if (!k && v==64 && w->camp[0]/128==64 && w->camp[1]/128==64 &&
+            p>w->camp[0] && p<w->camp[1]) {
+          BoxHw(dc,x,y+25,z,z-2,6);
+          BoxHw(dc,x+1,y+26,2,1,7);
+        }
+        if (k==3 && !HwBlocked(w)) {
+          BoxHw(dc,x,y+25,z,1,14);
+          BoxHw(dc,x,y+23+z,z,1,14);
+        }
         if (k==2) {
           BoxHw(dc,x+z/2,y+24,2,z,6);
           BoxHw(dc,x,y+24,z-1,z/2+1,0);
@@ -41,16 +53,28 @@ U0 DrawHw(CTask *task,CDC *dc) {
   for(i=0;i<2;i++) {
     x=XHw(w->camp[i]); y=YHw(w->camp[i]);
     if (x>30 && x<480 && y>65 && y<365) {
-      c=6; if (w->crop[i]>=3) c=14;
-      BoxHw(dc,x-24,y-36,48,20,6);
-      for(j=0;j<6;j++) BoxHw(dc,x-22+j*8,y-35,4,18,c);
+      c=0; if (w->crop[i]) c=10;
+      if (w->crop[i]>=3) c=14;
+      BoxHw(dc,x-26,y-40,52,22,0);
+      BoxHw(dc,x-25,y-39,50,20,6);
+      for(j=0;j<8;j++) BoxHw(dc,x-23+j*6,y-38,3,18,c);
+      BoxHw(dc,x-13,y-10,27,18,0);
       BoxHw(dc,x-12,y-10,24,16,15);
       BoxHw(dc,x-4,y-4,6,10,6);
+      BoxHw(dc,x+5,y-6,4,5,1);
+      BoxHw(dc,x-10,y-6,4,5,1);
       for(j=0;j<8;j++) BoxHw(dc,x-14+j,y-10-j,28-2*j,1,12-3*i);
+      for(j=0;j<MinI64(4,w->families[i]);j++) {
+        u=x-21+j*6; v=y-4-Abs((w->tick+j*5)%24-12);
+        BoxHw(dc,u,v,3,3,15);
+        BoxHw(dc,u-1,v+3,5,4,12-3*i);
+        BoxHw(dc,u+(w->tick%2),v+7,2,2,0);
+      }
       for(j=0;j<MinI64(10,w->grain[i]/4);j++)
         BoxHw(dc,x-20+j*4,y+11,3,5,14);
+      BoxHw(dc,x-30,y+20,66,12,0);
       dc->color=15;
-      GrPrint(dc,x-24,y+22,"G%d W%d",w->grain[i],w->wood[i]);
+      GrPrint(dc,x-28,y+22,"G%d W%d",w->grain[i],w->wood[i]);
     }
   }
   x=XHw(w->pos); y=YHw(w->pos);
@@ -60,9 +84,16 @@ U0 DrawHw(CTask *task,CDC *dc) {
     if (w->logs) BoxHw(dc,x+1,y-4,12,6,7);
     BoxHw(dc,x+1,y+7,4,4,0); BoxHw(dc,x+10,y+7,4,4,0);
   }
+  if (w->wet || toolHw==1) {
+    for(i=0;i<80;i++) {
+      x=XHw(HW_FORD)-64+(i*53)%128;
+      y=32+(i*37+w->tick*5)%108;
+      if (x>=0 && x<510) BoxHw(dc,x,y,1,4,11);
+    }
+  }
   BoxHw(dc,0,0,640,24,1); BoxHw(dc,512,24,128,384,8);
   dc->color=15;
-  GrPrint(dc,8,8,"HOLYWORLD   DAY %d    TICK %d    %dx",w->tick/12+1,w->tick,speedHw);
+  GrPrint(dc,88,8,"YEAR %d  S%d  DAY %d   TICK %d   %dx",w->tick/1440+1,w->tick/360%4+1,w->tick/12%30+1,w->tick,speedHw);
   if (pauseHw) GrPrint(dc,420,8,"PAUSED");
   GrPrint(dc,520,40,"RIVER VALLEY");
   GrPrint(dc,520,64,"West  %d G",w->grain[0]);
@@ -79,7 +110,8 @@ U0 DrawHw(CTask *task,CDC *dc) {
     GrPrint(dc,520,176,"Cart 01");
     GrPrint(dc,520,192,"Grain %d",w->load);
     GrPrint(dc,520,208,"Wood %d",w->logs);
-    if (w->waiting) GrPrint(dc,520,224,"Wait: ford");
+    if (w->waiting && w->depth>2) GrPrint(dc,520,224,"Wait: flood");
+    else if (w->waiting) GrPrint(dc,520,224,"Wait: blocked");
     else if (w->leg==1) GrPrint(dc,520,224,"To East");
     else if (w->leg==2) GrPrint(dc,520,224,"To West");
   }
@@ -178,7 +210,7 @@ U0 HwPlay() {
   HwInit(&game);
   MemCpy(&originHw,&game,sizeof(HwWorld));
   SettingsPush; AutoComplete; WinBorder; WinMax; DocCursor; DocClear;
-  MenuPush("HolyWorld { Pause(,' '); Exit(,'q'); }");
+  MenuPush("HolyWorld { }");
   Fs->draw_it=&DrawHw;
   while (TRUE) {
     msg=ScanMsg(&ch,&sc,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
