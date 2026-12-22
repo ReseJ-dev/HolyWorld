@@ -1,4 +1,8 @@
 HwWorld game;
+HwWorld draft;
+I64 brushHw=0,campHw=0,cmdHw=-1;
+U8 *brushName[4]={"Camp","Water","Land","Fertile"};
+U8 *noticeHw="";
 I64 zoomHw=8,cxHw=64,cyHw=64,speedHw=1,pauseHw=1,toolHw=0,selHw=2;
 U8 *eventHw[10]={"","Ford opened","Ford closed","Rain upstream","Grain loaded","Route blocked","Moving again","Grain delivered","Wood delivered","Harvest"};
 U0 BoxHw(CDC *dc,I64 x,I64 y,I64 a,I64 b,I64 c) {
@@ -9,6 +13,7 @@ I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
 U0 DrawHw(CTask *task,CDC *dc) {
   I64 x,y,p,i,j,k,c,z=zoomHw,u,v;
   HwWorld *w=&game;
+  if (toolHw==2) w=&draft;
   BoxHw(dc,0,0,640,480,0);
   for(y=0;y<384;y+=z)
     for(x=0;x<512;x+=z) {
@@ -17,12 +22,14 @@ U0 DrawHw(CTask *task,CDC *dc) {
         p=v*128+u; k=w->terrain[p];
         c=2;
         if (k==1) c=1;
+        if (k==4) c=10;
         if (k==3) {c=6; if (HwBlocked(w)) c=9;}
         BoxHw(dc,x,y+24,z,z,c);
         if (k==2) {
           BoxHw(dc,x+z/2,y+24,2,z,6);
-          BoxHw(dc,x,y+23,z-1,z/2+1,0);
-          BoxHw(dc,x+1,y+22,z-2,z/2,10);
+          BoxHw(dc,x,y+24,z-1,z/2+1,0);
+          BoxHw(dc,x+1,y+23,z-2,z/2,10);
+          BoxHw(dc,x+z/2-1,y+21,2,3,10);
         }
         if (k==1 && (p+w->tick/4)%5==0) BoxHw(dc,x,y+26,z/2,1,11);
         if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
@@ -81,12 +88,83 @@ U0 DrawHw(CTask *task,CDC *dc) {
   GrPrint(dc,520,336,"D Rain demo");
   GrPrint(dc,520,352,"E Edit");
   GrPrint(dc,520,368,"Q Quit");
+  if (toolHw==2) {
+    BoxHw(dc,512,24,128,384,1);
+    dc->color=15;
+    GrPrint(dc,520,36,"EDIT  CAMP %d",campHw+1);
+    GrPrint(dc,520,54,"Tab Switch");
+    GrPrint(dc,520,72,"C %s",brushName[brushHw]);
+    GrPrint(dc,520,90,"G Grain %d",w->grain[campHw]);
+    GrPrint(dc,520,108,"W Wood %d",w->wood[campHw]);
+    GrPrint(dc,520,126,"F Homes %d",w->families[campHw]);
+    GrPrint(dc,520,144,"P Keep %d",w->reserve[campHw]);
+    if (w->closed) GrPrint(dc,520,170,"B Closed");
+    else GrPrint(dc,520,170,"B Open");
+    GrPrint(dc,520,190,"O Open +60");
+    GrPrint(dc,520,208,"K Close +60");
+    GrPrint(dc,520,226,"R Rain +60");
+    GrPrint(dc,520,250,"T Next event");
+    GrPrint(dc,520,268,"[ ] Date +/-");
+    GrPrint(dc,520,286,"X Cancel");
+    GrPrint(dc,520,312,"S Save start");
+    GrPrint(dc,520,330,"L Load start");
+    GrPrint(dc,520,354,"E Apply");
+    GrPrint(dc,520,372,"Esc Discard");
+    GrPrint(dc,8,414,"Click: %s   Shift + G/W/F to reduce   %s",brushName[brushHw],noticeHw);
+    if (cmdHw>=0) GrPrint(dc,8,434,"Selected #%d   T%d   %s",cmdHw,w->due[cmdHw],eventHw[w->kind[cmdHw]]);
+    j=HwPending(w);
+    if (j>=0) GrPrint(dc,8,452,"First pending: T%d   %s",w->due[j],eventHw[w->kind[j]]);
+    return;
+  }
   if (toolHw==1) GrPrint(dc,8,416,"Rain upstream: 36 ticks. Enter to apply, Esc to cancel");
-  else if (toolHw==2) GrPrint(dc,8,416,"EDIT: click west/east bank to place camp. B toggles ford. E ends.");
   else GrPrint(dc,8,416,"SPACE Pause   . Step   1/2/3 Speed   Arrows Move   +/- Zoom");
+  GrPrint(dc,520,416,"%s",noticeHw);
   for(i=0;i<3 && i<w->events;i++) {
     j=(w->events-1-i)%64;
-    GrPrint(dc,8,432+14*i,"T%d  %s  [%d,%d]",w->when[j],eventHw[w->what[j]],w->where[j]%128,w->where[j]/128);
+    GrPrint(dc,8,430+12*i,"T%d  %s  [%d,%d]",w->when[j],eventHw[w->what[j]],w->where[j]%128,w->where[j]/128);
+  }
+}
+U0 EditKeyHw(I64 ch) {
+  I64 n=campHw,k=0;
+  noticeHw="";
+  if (ch==CH_ESC) {toolHw=0; return;}
+  if (ch=='e') {
+    MemCpy(&game,&draft,sizeof(HwWorld));
+    toolHw=0; noticeHw="Start ready"; return;
+  }
+  if (ch=='\t') campHw=1-n;
+  if (ch=='c') brushHw=(brushHw+1)%4;
+  if (ch=='g') draft.grain[n]+=2;
+  if (ch=='G') draft.grain[n]=MaxI64(0,draft.grain[n]-2);
+  if (ch=='w') draft.wood[n]+=2;
+  if (ch=='W') draft.wood[n]=MaxI64(0,draft.wood[n]-2);
+  if (ch=='f') draft.families[n]++;
+  if (ch=='F') draft.families[n]=MaxI64(1,draft.families[n]-1);
+  if (ch=='p') draft.reserve[n]=16+(draft.reserve[n]-12)%12;
+  if (ch=='b') draft.closed=!draft.closed;
+  if (ch=='o') k=HW_OPEN;
+  if (ch=='k') k=HW_CLOSE;
+  if (ch=='r') k=HW_RAIN;
+  if (k) {
+    if (HwQueue(&draft,60,k)) cmdHw=draft.count-1;
+    else noticeHw="Queue full";
+  }
+  if (ch=='t') {
+    cmdHw=HwPending(&draft,cmdHw);
+    if (cmdHw<0) cmdHw=HwPending(&draft);
+  }
+  if (cmdHw>=0) {
+    if (ch=='[') HwChange(&draft,cmdHw,MaxI64(1,draft.due[cmdHw]-1));
+    if (ch==']') HwChange(&draft,cmdHw,draft.due[cmdHw]+1);
+    if (ch=='x') {HwChange(&draft,cmdHw,0); cmdHw=HwPending(&draft);}
+  }
+  if (ch=='s') {
+    noticeHw="Save failed";
+    if (HwScenario(&draft,TRUE)) noticeHw="Start saved";
+  }
+  if (ch=='l') {
+    noticeHw="No start";
+    if (HwScenario(&draft,FALSE)) {cmdHw=HwPending(&draft); noticeHw="Start loaded";}
   }
 }
 U0 HwPlay() {
@@ -101,16 +179,19 @@ U0 HwPlay() {
       x=cxHw+ch/zoomHw-256/zoomHw;
       y=cyHw+(sc-24)/zoomHw-192/zoomHw;
       p=y*128+x;
-      if (x>=0 && x<128 && y>=0 && y<128 && toolHw==2 && !game.tick &&
-          HwPass(&game,p) && Abs(x-64)>2) {
-        game.camp[x>64]=p; game.pos=game.camp[0];
+      if (toolHw==2) {
+        noticeHw="Invalid tile";
+        if (x>=0 && x<128 && y>=0 && y<128 && HwBrush(&draft,p,brushHw,campHw))
+          noticeHw="Placed";
       } else {
         selHw=2;
         for(i=0;i<2;i++)
           if (Abs(ch-XHw(game.camp[i]))<16 && Abs(sc-YHw(game.camp[i]))<18) selHw=i;
       }
     }
-    if (msg==MSG_KEY_DOWN) {
+    if (msg==MSG_KEY_DOWN && toolHw==2) EditKeyHw(ch);
+    else if (msg==MSG_KEY_DOWN) {
+      noticeHw="";
       sc&=255;
       if (ch=='q') break;
       if (ch==CH_ESC) toolHw=0;
@@ -118,7 +199,11 @@ U0 HwPlay() {
         HwInit(&game); toolHw=0; pauseHw=1;
         if (ch=='d') {HwQueue(&game,54,HW_RAIN); pauseHw=0;}
       }
-      if (ch=='e' && !game.tick) {pauseHw=1; toolHw=2-toolHw;}
+      if (ch=='e' && !game.tick) {
+        pauseHw=1; MemCpy(&draft,&game,sizeof(HwWorld));
+        cmdHw=HwPending(&draft); toolHw=2;
+      }
+      if (ch=='e' && game.tick) noticeHw="N then E";
       if (ch==' ' && !toolHw) pauseHw=!pauseHw;
       if (ch=='.' && pauseHw && !toolHw) HwStep(&game);
       if (ch=='1') speedHw=1;
@@ -132,8 +217,14 @@ U0 HwPlay() {
         else HwQueue(&game,game.tick+1,HW_CLOSE-game.closed);
       }
       if (ch=='o') HwQueue(&game,game.tick+60,HW_OPEN);
-      if (ch=='s') HwSlotIO(&game,TRUE);
-      if (ch=='l') {pauseHw=1; toolHw=0; HwSlotIO(&game,FALSE);}
+      if (ch=='s') {
+        noticeHw="Save failed";
+        if (HwSlotIO(&game,TRUE)) noticeHw="Saved";
+      }
+      if (ch=='l') {
+        pauseHw=1; toolHw=0; noticeHw="No save";
+        if (HwSlotIO(&game,FALSE)) noticeHw="Loaded";
+      }
       if (ch=='+' || ch=='=') zoomHw=MinI64(16,zoomHw*2);
       if (ch=='-') zoomHw=MaxI64(4,zoomHw/2);
       if (sc==SC_CURSOR_LEFT) cxHw=MaxI64(0,cxHw-2);
