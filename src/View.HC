@@ -8,8 +8,57 @@ U8 *brushName[4]={"Camp","Water","Land","Fertile"};
 U8 *noticeHw="";
 I64 zoomHw=8,cxHw=64,cyHw=64,speedHw=1,pauseHw=1,toolHw=0,selHw=2;
 U8 *eventHw[10]={"","Ford opened","Ford closed","Rain upstream","Grain loaded","Route blocked","Moving again","Grain delivered","Wood delivered","Harvest"};
+// Logical UI units preserve the original layout. Draw directly into the
+// native screen DC, including one-device-pixel details and font contours.
+#define HW_SCALE (GR_WIDTH/640)
+CDC *hwGlyph[128];
+U0 InitGlyphsHw() {
+  I64 ch,x,y,i,j,a,b,c,d,e;
+  U64 bits;
+  CDC *g;
+  if (HW_SCALE==1) return;
+  for(ch=33;ch<127;ch++) {
+    g=DCNew(16,16);
+    hwGlyph[ch]=g;
+    MemSet(g->body,TRANSPARENT,16*16);
+    bits=text.font[ch];
+    for(y=0;y<8;y++) for(x=0;x<8;x++) {
+      i=y*8+x;
+      e=Bt(&bits,i);
+      a=y>0 && Bt(&bits,i-8);
+      b=x>0 && Bt(&bits,i-1);
+      c=x<7 && Bt(&bits,i+1);
+      d=y<7 && Bt(&bits,i+8);
+      j=y*32+x*2;
+      if (e) {
+        g->body[j]=g->body[j+1]=WHITE;
+        g->body[j+16]=g->body[j+17]=WHITE;
+      }
+      // Preserve thin stems, fill diagonal joins at native resolution.
+      if (!e && a!=d && b!=c) {
+        if (a && b) g->body[j]=WHITE;
+        if (a && c) g->body[j+1]=WHITE;
+        if (d && b) g->body[j+16]=WHITE;
+        if (d && c) g->body[j+17]=WHITE;
+      }
+    }
+  }
+}
+U0 LabelHw(CDC *dc,I64 x,I64 y,U8 *fmt,...) {
+  U8 *buf=StrPrintJoin(NULL,fmt,argc,argv),*s=buf;
+  I64 ch;
+  if (HW_SCALE==1) GrPutS(dc,x,y,buf);
+  else {
+    x*=HW_SCALE; y*=HW_SCALE;
+    while (ch=*s++) {
+      if (ch>32 && ch<127) GrBlot(dc,x,y,hwGlyph[ch]);
+      x+=15;
+    }
+  }
+  Free(buf);
+}
 U0 BoxHw(CDC *dc,I64 x,I64 y,I64 a,I64 b,I64 c) {
-  dc->color=c; GrRect(dc,x,y,a,b);
+  dc->color=c; GrRect(dc,x*HW_SCALE,y*HW_SCALE,a*HW_SCALE,b*HW_SCALE);
 }
 I64 XHw(I64 p) {return 256+(p%128-cxHw)*zoomHw;}
 I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
@@ -46,6 +95,13 @@ U0 DrawHw(CTask *task,CDC *dc) {
           BoxHw(dc,x,y+24,z-1,z/2+1,0);
           BoxHw(dc,x+1,y+23,z-2,z/2,10);
           BoxHw(dc,x+z/2-1,y+21,2,3,10);
+          if (HW_SCALE==2) {
+            dc->color=0;
+            GrLine(dc,2*x,2*y+48+z,2*x+z,2*y+41);
+            dc->color=10;
+            GrLine(dc,2*x+z,2*y+41,2*x+2*z-2,2*y+48+z);
+            dc->color=14; GrPlot(dc,2*x+z-1,2*y+45);
+          }
         }
         if (k==1 && (p+w->tick/4)%5==0) BoxHw(dc,x,y+26,z/2,1,11);
         if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
@@ -65,6 +121,20 @@ U0 DrawHw(CTask *task,CDC *dc) {
       BoxHw(dc,x+5,y-6,4,5,1);
       BoxHw(dc,x-10,y-6,4,5,1);
       for(j=0;j<8;j++) BoxHw(dc,x-14+j,y-10-j,28-2*j,1,12-3*i);
+      if (HW_SCALE==2) {
+        dc->color=0;
+        GrLine(dc,2*x-29,2*y-19,2*x-12,2*y-36);
+        GrLine(dc,2*x-12,2*y-36,2*x+11,2*y-36);
+        GrLine(dc,2*x+11,2*y-36,2*x+28,2*y-19);
+        for(j=-20;j<=20;j+=5)
+          GrLine(dc,2*x+j,2*y-24,2*x+j-3,2*y-20);
+        dc->color=7;
+        GrLine(dc,2*x-25,2*y-18,2*x+23,2*y-18);
+        for(j=0;j<8;j++) {
+          dc->color=6;
+          GrLine(dc,2*x-44+12*j,2*y-75,2*x-44+12*j,2*y-42);
+        }
+      }
       for(j=0;j<MinI64(4,w->families[i]);j++) {
         u=x-21+j*6; v=y-4-Abs((w->tick+j*5)%24-12);
         BoxHw(dc,u,v,3,3,15);
@@ -75,7 +145,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
         BoxHw(dc,x-20+j*4,y+11,3,5,14);
       BoxHw(dc,x-30,y+20,66,12,0);
       dc->color=15;
-      GrPrint(dc,x-28,y+22,"G%d W%d",w->grain[i],w->wood[i]);
+      LabelHw(dc,x-28,y+22,"G%d W%d",w->grain[i],w->wood[i]);
     }
   }
   x=XHw(w->pos); y=YHw(w->pos);
@@ -89,76 +159,79 @@ U0 DrawHw(CTask *task,CDC *dc) {
     for(i=0;i<80;i++) {
       x=XHw(HW_FORD)-64+(i*53)%128;
       y=32+(i*37+w->tick*5)%108;
-      if (x>=0 && x<510) BoxHw(dc,x,y,1,4,11);
+      if (x>=0 && x<510) {
+        dc->color=11;
+        GrLine(dc,x*HW_SCALE,y*HW_SCALE,x*HW_SCALE+1,(y+4)*HW_SCALE-1);
+      }
     }
   }
   BoxHw(dc,0,0,640,24,1); BoxHw(dc,512,24,128,384,8);
   dc->color=15;
-  GrPrint(dc,88,8,"YEAR %d  S%d  DAY %d   TICK %d   %dx",w->tick/1440+1,w->tick/360%4+1,w->tick/12%30+1,w->tick,speedHw);
-  if (pauseHw) GrPrint(dc,420,8,"PAUSED");
-  GrPrint(dc,520,40,"RIVER VALLEY");
-  GrPrint(dc,520,64,"West  %d G",w->grain[0]);
-  GrPrint(dc,520,80,"East  %d G",w->grain[1]);
-  GrPrint(dc,520,112,"Ford %d / 2",w->depth);
-  GrPrint(dc,520,128,"Lag 4 ticks");
-  if (HwBlocked(w)) GrPrint(dc,520,144,"CLOSED");
-  else GrPrint(dc,520,144,"OPEN");
+  LabelHw(dc,88,8,"YEAR %d  S%d  DAY %d   TICK %d   %dx",w->tick/1440+1,w->tick/360%4+1,w->tick/12%30+1,w->tick,speedHw);
+  if (pauseHw) LabelHw(dc,420,8,"PAUSED");
+  LabelHw(dc,520,40,"RIVER VALLEY");
+  LabelHw(dc,520,64,"West  %d G",w->grain[0]);
+  LabelHw(dc,520,80,"East  %d G",w->grain[1]);
+  LabelHw(dc,520,112,"Ford %d / 2",w->depth);
+  LabelHw(dc,520,128,"Lag 4 ticks");
+  if (HwBlocked(w)) LabelHw(dc,520,144,"CLOSED");
+  else LabelHw(dc,520,144,"OPEN");
   if (selHw<2) {
-    GrPrint(dc,520,176,"Camp %d",selHw+1);
-    GrPrint(dc,520,192,"Wood %d",w->wood[selHw]);
-    GrPrint(dc,520,208,"Keep %d",w->reserve[selHw]);
+    LabelHw(dc,520,176,"Camp %d",selHw+1);
+    LabelHw(dc,520,192,"Wood %d",w->wood[selHw]);
+    LabelHw(dc,520,208,"Keep %d",w->reserve[selHw]);
   } else {
-    GrPrint(dc,520,176,"Cart 01");
-    GrPrint(dc,520,192,"Grain %d",w->load);
-    GrPrint(dc,520,208,"Wood %d",w->logs);
-    if (w->waiting && w->depth>2) GrPrint(dc,520,224,"Wait: flood");
-    else if (w->waiting) GrPrint(dc,520,224,"Wait: blocked");
-    else if (w->leg==1) GrPrint(dc,520,224,"To East");
-    else if (w->leg==2) GrPrint(dc,520,224,"To West");
+    LabelHw(dc,520,176,"Cart 01");
+    LabelHw(dc,520,192,"Grain %d",w->load);
+    LabelHw(dc,520,208,"Wood %d",w->logs);
+    if (w->waiting && w->depth>2) LabelHw(dc,520,224,"Wait: flood");
+    else if (w->waiting) LabelHw(dc,520,224,"Wait: blocked");
+    else if (w->leg==1) LabelHw(dc,520,224,"To East");
+    else if (w->leg==2) LabelHw(dc,520,224,"To West");
   }
-  GrPrint(dc,520,256,"R Rain");
-  GrPrint(dc,520,272,"B Barrier");
-  GrPrint(dc,520,288,"O Open +60");
-  GrPrint(dc,520,304,"S Save L Load");
-  GrPrint(dc,520,320,"N New");
-  GrPrint(dc,520,336,"D Rain demo");
-  GrPrint(dc,520,352,"E Edit");
-  GrPrint(dc,520,368,"Q Quit");
-  GrPrint(dc,520,384,"V Replay");
+  LabelHw(dc,520,256,"R Rain");
+  LabelHw(dc,520,272,"B Barrier");
+  LabelHw(dc,520,288,"O Open +60");
+  LabelHw(dc,520,304,"S Save L Load");
+  LabelHw(dc,520,320,"N New");
+  LabelHw(dc,520,336,"D Rain demo");
+  LabelHw(dc,520,352,"E Edit");
+  LabelHw(dc,520,368,"Q Quit");
+  LabelHw(dc,520,384,"V Replay");
   if (toolHw==2) {
     BoxHw(dc,512,24,128,384,1);
     dc->color=15;
-    GrPrint(dc,520,36,"EDIT  CAMP %d",campHw+1);
-    GrPrint(dc,520,54,"Tab Switch");
-    GrPrint(dc,520,72,"C %s",brushName[brushHw]);
-    GrPrint(dc,520,90,"G Grain %d",w->grain[campHw]);
-    GrPrint(dc,520,108,"W Wood %d",w->wood[campHw]);
-    GrPrint(dc,520,126,"F Homes %d",w->families[campHw]);
-    GrPrint(dc,520,144,"P Keep %d",w->reserve[campHw]);
-    if (w->closed) GrPrint(dc,520,170,"B Closed");
-    else GrPrint(dc,520,170,"B Open");
-    GrPrint(dc,520,190,"O Open +60");
-    GrPrint(dc,520,208,"K Close +60");
-    GrPrint(dc,520,226,"R Rain +60");
-    GrPrint(dc,520,250,"T Next event");
-    GrPrint(dc,520,268,"[ ] Date +/-");
-    GrPrint(dc,520,286,"X Cancel");
-    GrPrint(dc,520,312,"S Save start");
-    GrPrint(dc,520,330,"L Load start");
-    GrPrint(dc,520,354,"E Apply");
-    GrPrint(dc,520,372,"Esc Discard");
-    GrPrint(dc,8,414,"Click: %s   Shift + G/W/F to reduce   %s",brushName[brushHw],noticeHw);
-    if (cmdHw>=0) GrPrint(dc,8,434,"Selected #%d   T%d   %s",cmdHw,w->due[cmdHw],eventHw[w->kind[cmdHw]]);
+    LabelHw(dc,520,36,"EDIT  CAMP %d",campHw+1);
+    LabelHw(dc,520,54,"Tab Switch");
+    LabelHw(dc,520,72,"C %s",brushName[brushHw]);
+    LabelHw(dc,520,90,"G Grain %d",w->grain[campHw]);
+    LabelHw(dc,520,108,"W Wood %d",w->wood[campHw]);
+    LabelHw(dc,520,126,"F Homes %d",w->families[campHw]);
+    LabelHw(dc,520,144,"P Keep %d",w->reserve[campHw]);
+    if (w->closed) LabelHw(dc,520,170,"B Closed");
+    else LabelHw(dc,520,170,"B Open");
+    LabelHw(dc,520,190,"O Open +60");
+    LabelHw(dc,520,208,"K Close +60");
+    LabelHw(dc,520,226,"R Rain +60");
+    LabelHw(dc,520,250,"T Next event");
+    LabelHw(dc,520,268,"[ ] Date +/-");
+    LabelHw(dc,520,286,"X Cancel");
+    LabelHw(dc,520,312,"S Save start");
+    LabelHw(dc,520,330,"L Load start");
+    LabelHw(dc,520,354,"E Apply");
+    LabelHw(dc,520,372,"Esc Discard");
+    LabelHw(dc,8,414,"Click: %s   Shift + G/W/F to reduce   %s",brushName[brushHw],noticeHw);
+    if (cmdHw>=0) LabelHw(dc,8,434,"Selected #%d   T%d   %s",cmdHw,w->due[cmdHw],eventHw[w->kind[cmdHw]]);
     j=HwPending(w);
-    if (j>=0) GrPrint(dc,8,452,"First pending: T%d   %s",w->due[j],eventHw[w->kind[j]]);
+    if (j>=0) LabelHw(dc,8,452,"First pending: T%d   %s",w->due[j],eventHw[w->kind[j]]);
     return;
   }
-  if (toolHw==1) GrPrint(dc,8,416,"Rain upstream: 36 ticks. Enter to apply, Esc to cancel");
-  else GrPrint(dc,8,416,"SPACE Pause   . Step   1/2/3 Speed   Arrows Move   +/- Zoom");
-  GrPrint(dc,520,416,"%s",noticeHw);
+  if (toolHw==1) LabelHw(dc,8,416,"Rain upstream: 36 ticks. Enter to apply, Esc to cancel");
+  else LabelHw(dc,8,416,"SPACE Pause   . Step   1/2/3 Speed   Arrows Move   +/- Zoom");
+  LabelHw(dc,520,416,"%s",noticeHw);
   for(i=0;i<3 && i<w->events;i++) {
     j=(w->events-1-i)%64;
-    GrPrint(dc,8,430+12*i,"T%d  %s  [%d,%d]",w->when[j],eventHw[w->what[j]],w->where[j]%128,w->where[j]/128);
+    LabelHw(dc,8,430+12*i,"T%d  %s  [%d,%d]",w->when[j],eventHw[w->what[j]],w->where[j]%128,w->where[j]/128);
   }
 }
 U0 EditKeyHw(I64 ch) {
@@ -212,9 +285,13 @@ U0 HwPlay() {
   MemCpy(&originHw,&game,sizeof(HwWorld));
   SettingsPush; AutoComplete; WinBorder; WinMax; DocCursor; DocClear;
   MenuPush("HolyWorld { }");
+  InitGlyphsHw;
   Fs->draw_it=&DrawHw;
   while (TRUE) {
     msg=ScanMsg(&ch,&sc,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
+    if (msg==MSG_MS_L_DOWN) {
+      ch/=HW_SCALE; sc/=HW_SCALE;
+    }
     if (msg==MSG_MS_L_DOWN && ch>=512 && sc>=24 && sc<408) {
       if (toolHw==2) {
         if (sc>=48 && sc<156) {
