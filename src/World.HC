@@ -3,13 +3,23 @@
 #define HW_OPEN 1
 #define HW_CLOSE 2
 #define HW_RAIN 3
+#define HW_TOWNS 16
+#define HW_HOUSES 192
+#define HW_HISTORY 2048
 class HwWorld {
   I64 version,seed,tick,revision,closed,depth,wet;
-  I64 camp[2],grain[2],wood[2],families[2],reserve[2],crop[2];
+  I64 camp[HW_TOWNS],grain[HW_TOWNS],wood[HW_TOWNS],families[HW_TOWNS],reserve[HW_TOWNS],crop[HW_TOWNS];
   I64 food,seeds,harvest,cut,built,cart,pos,load,logs,leg,waiting;
   I64 departed,arrived,returned,contact,delay;
   I64 count,due[64],kind[64],status[64];
   I64 events,when[64],what[64],where[64];
+  I64 towns,houses,home[HW_HOUSES],parent[HW_HOUSES],born[HW_HOUSES];
+  I64 city[HW_TOWNS],tree[HW_TOWNS],stress[HW_TOWNS],yieldLoss[HW_TOWNS];
+  I64 stories,date[HW_HISTORY],story[HW_HISTORY],site[HW_HISTORY],who[HW_HISTORY],source[HW_HISTORY];
+  I64 choices,oracle,moves,fuel,failedRoute;
+  I64 spoiled,regrown;
+  U8 sapling[HW_N];
+  U8 timber[HW_N];
   U8 terrain[HW_N];
 };
 U0 HwEvent(HwWorld *w,I64 kind,I64 pos) {
@@ -19,7 +29,7 @@ U0 HwEvent(HwWorld *w,I64 kind,I64 pos) {
 U0 HwInit(HwWorld *w,I64 seed=17) {
   I64 i,x,y,river,rng=seed;
   MemSet(w,0,sizeof(HwWorld));
-  w->version=1; w->seed=seed;
+  w->towns=2; w->version=2; w->seed=seed;
   for(i=0;i<HW_N;i++) {
     x=i%128; y=i/128;
     river=64+ToI64(4*Sin((y-64)*0.18));
@@ -37,7 +47,7 @@ U0 HwInit(HwWorld *w,I64 seed=17) {
 }
 Bool HwQueue(HwWorld *w,I64 tick,I64 kind) {
   I64 i=w->count;
-  if (tick<=w->tick || i>=64 || kind<1 || kind>3) return FALSE;
+  if (tick<=w->tick || i>=64 || kind<1 || kind>5) return FALSE;
   w->due[i]=tick; w->kind[i]=kind; w->count++;
   return TRUE;
 }
@@ -72,6 +82,7 @@ skip:;
   }
   return -1;
 }
+#include "T:/Civ/src/History.HC"
 U0 HwWeather(HwWorld *w) {
   I64 i,t=w->tick,old=HwBlocked(w);
   w->depth=0;
@@ -82,7 +93,13 @@ U0 HwWeather(HwWorld *w) {
       if (w->kind[i]==HW_OPEN) w->closed=0;
       if (w->kind[i]==HW_CLOSE) w->closed=1;
       if (w->kind[i]==HW_RAIN) w->wet=36;
-      HwEvent(w,w->kind[i],HW_FORD);
+      if (w->kind[i]==4 || w->kind[i]==5) {
+        w->yieldLoss[w->kind[i]-4]=6;
+        HwStory(w,16,w->camp[w->kind[i]-4],-1,w->kind[i]-4);
+      } else {
+        HwEvent(w,w->kind[i],HW_FORD);
+        HwStory(w,w->kind[i],HW_FORD,-1,-1);
+      }
     }
     if (w->kind[i]==HW_RAIN && w->status[i]==1 &&
         t>=w->due[i]+4 && t<w->due[i]+28) w->depth=4;
@@ -104,7 +121,7 @@ U0 HwMove(HwWorld *w) {
   if (w->leg==1) {
     w->grain[1]+=w->load; w->load=0;
     w->arrived=w->tick;
-    if (!w->contact) w->contact=w->tick;
+    if (!w->contact) {w->contact=w->tick; HwStory(w,7,q,-1,0);}
     w->wood[1]-=4; w->logs=4; w->leg=2;
     HwEvent(w,7,q);
   } else {
@@ -114,11 +131,12 @@ U0 HwMove(HwWorld *w) {
 }
 U0 HwDay(HwWorld *w) {
   I64 i,n;
-  for(i=0;i<2;i++) {
+  for(i=0;i<w->towns;i++) {
     if (!w->families[i]) goto next_camp;
     if (w->crop[i]) {
       if (++w->crop[i]>=4) {
-        n=6+6*(w->wet>0)+2*(w->terrain[w->camp[i]]==4); w->grain[i]+=n;
+        n=6+6*(w->wet>0)+2*(w->terrain[w->camp[i]]==4); n=MaxI64(0,n-w->yieldLoss[i])*MinI64(8,w->families[i]);
+        w->grain[i]+=n;
         w->harvest+=n; w->crop[i]=0; HwEvent(w,9,w->camp[i]);
       }
     }
@@ -127,7 +145,7 @@ U0 HwDay(HwWorld *w) {
     if (!w->crop[i] && w->grain[i]>=2) {
       w->grain[i]-=2; w->seeds+=2; w->crop[i]=1;
     }
-    w->wood[i]++; w->cut++;
+    if (w->wood[i]<48) HwLog(w,i);
 next_camp:;
   }
   if (!w->cart && w->wood[0]>=3 && w->families[0]) {
@@ -135,12 +153,16 @@ next_camp:;
   }
 }
 U0 HwStep(HwWorld *w) {
+  if (!w->tick) HwFounders(w);
   w->tick++;
   HwWeather(w); HwMove(w);
   if (!(w->tick%12)) HwDay(w);
-  if (w->cart && !w->leg && w->grain[0]>=w->reserve[0]+8 &&
-      w->grain[1]<w->reserve[1] && w->wood[1]>=4 &&
-      HwNext(w,w->camp[0],w->camp[1])>=0) {
+  if (!(w->tick%1440)) HwYear(w);
+  if (w->cart && !w->leg && w->failedRoute!=w->revision+1 && w->grain[0]>=w->reserve[0]+8 &&
+      w->grain[1]<w->reserve[1] && w->wood[1]>=4) {
+    if (HwNext(w,w->camp[0],w->camp[1])<0) {
+      w->failedRoute=w->revision+1; return;
+    }
     w->grain[0]-=8; w->load=8; w->leg=1;
     w->departed=w->tick; HwEvent(w,4,w->pos);
   }

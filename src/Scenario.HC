@@ -46,5 +46,5 @@ Bool HwBrush(HwWorld *w,I64 p,I64 brush,I64 camp) {
 }
 Bool HwScenario(HwWorld *w,Bool write) {
   if (write && w->tick) return FALSE;
-  return HwSlotIO(w,write,"T:/Civ/StartA.sav","T:/Civ/StartB.sav");
+  return HwSlotIO(w,write,"T:/Civ/StartA2.sav","T:/Civ/StartB2.sav");
 }

@@ -15,11 +15,11 @@ I64 HwRead(U8 *name,HwSlot *s) {
   if (!buf) return 0;
   if (size==sizeof(HwSlot)) MemCpy(s,buf,size);
   Free(buf);
-  if (size!=sizeof(HwSlot) || s->world.version!=1 ||
+  if (size!=sizeof(HwSlot) || s->world.version!=2 ||
       s->check!=(HwCheck(&s->world)^s->generation)) return 0;
   return s->generation;
 }
-Bool HwSlotIO(HwWorld *w,Bool write,U8 *a="T:/Civ/A.sav",U8 *b="T:/Civ/B.sav") {
+Bool HwSlotIO(HwWorld *w,Bool write,U8 *a="T:/Civ/A2.sav",U8 *b="T:/Civ/B2.sav") {
   I64 x=HwRead(a,&hwA),y=HwRead(b,&hwB);
   HwSlot *s=&hwA;
   U8 *name=a;
