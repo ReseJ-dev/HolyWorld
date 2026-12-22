@@ -14,7 +14,7 @@ index c85842d5..3fc7cac3 100644
  //z-vals less than zero are in front of scrn and not drawn.
  //we want to shift all Z-vals into a drawable range.
 diff --git a/c/windows.c b/c/windows.c
-index 33940ef2..f58cd63b 100644
+index 33940ef2..bc3a404d 100644
 --- a/c/windows.c
 +++ b/c/windows.c
 @@ -37,8 +37,10 @@ static SDL_mutex *screen_mutex;
@@ -110,16 +110,20 @@ index 33940ef2..f58cd63b 100644
      }
      if (w > 0 && h > 0)
        prev_frame_valid = 1;
-@@ -841,20 +843,20 @@ static int SDLCALL MSCallback(void *d, SDL_Event *e) {
+@@ -839,22 +841,22 @@ static int SDLCALL MSCallback(void *d, SDL_Event *e) {
+       if (x < view_port.x)
+         x2 = 0;
        else if (x >= view_port.x + view_port.w)
-         x2 = 639;
+-        x2 = 639;
++        x2 = HW_SCREEN_W - 1;
        else
 -        x2 = (x - view_port.x) * 640. / view_port.w;
 +        x2 = (x - view_port.x) * (float)HW_SCREEN_W / view_port.w;
        if (y < view_port.y)
          y2 = 0;
        else if (y >= view_port.y + view_port.h)
-         y2 = 479;
+-        y2 = 479;
++        y2 = HW_SCREEN_H - 1;
        else
 -        y2 = (y - view_port.y) * 480. / view_port.h;
 +        y2 = (y - view_port.y) * (float)HW_SCREEN_H / view_port.h;
