@@ -17,13 +17,16 @@ U0 HwEvent(HwWorld *w,I64 kind,I64 pos) {
   w->when[i]=w->tick; w->what[i]=kind; w->where[i]=pos;
 }
 U0 HwInit(HwWorld *w,I64 seed=17) {
-  I64 i,x,y;
+  I64 i,x,y,river,rng=seed;
   MemSet(w,0,sizeof(HwWorld));
   w->version=1; w->seed=seed;
   for(i=0;i<HW_N;i++) {
     x=i%128; y=i/128;
-    if (Abs(x-64)<=2) w->terrain[i]=1;
-    else if ((x*13+y*23+seed)%29<4) w->terrain[i]=2;
+    river=64+ToI64(4*Sin((y-64)*0.18));
+    rng=(rng*1664525+1013904223)&0xFFFFFFFF;
+    if (Abs(x-river)<=2) w->terrain[i]=1;
+    else if (Abs(y-64)>4 && (rng>>24)<28+20*Sin(x*0.4)+14*Cos(y*0.5))
+      w->terrain[i]=2;
     if (y==64 && Abs(x-64)<=2) w->terrain[i]=3;
   }
   w->camp[0]=8236; w->camp[1]=8276;
@@ -115,7 +118,7 @@ U0 HwDay(HwWorld *w) {
     if (!w->families[i]) goto next_camp;
     if (w->crop[i]) {
       if (++w->crop[i]>=4) {
-        n=6+6*(w->wet>0); w->grain[i]+=n;
+        n=6+6*(w->wet>0)+2*(w->terrain[w->camp[i]]==4); w->grain[i]+=n;
         w->harvest+=n; w->crop[i]=0; HwEvent(w,9,w->camp[i]);
       }
     }
