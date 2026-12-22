@@ -48,3 +48,22 @@ Bool HwScenario(HwWorld *w,Bool write) {
   if (write && w->tick) return FALSE;
   return HwSlotIO(w,write,"T:/Civ/StartA2.sav","T:/Civ/StartB2.sav");
 }
+
+
+// Resolve once at launch. Replay copies the resolved command and never rolls.
+Bool HwOracle(HwWorld *w) {
+  I64 n=0,i,r;
+  if (!w->choices || w->oracle) return TRUE;
+  if (w->tick || w->count>=64) return FALSE;
+  for(i=0;i<5;i++) if (w->choices & (1<<i)) n++;
+  if (!n) return FALSE;
+  r=((RandI64()^ToI64(tS*1000000))&0x7FFFFFFF)%n;
+  for(i=0;i<5;i++) if (w->choices & (1<<i)) {
+    if (!r) {
+      if (!HwQueue(w,54,i+1)) return FALSE;
+      w->oracle=i+1; return TRUE;
+    }
+    r--;
+  }
+  return FALSE;
+}

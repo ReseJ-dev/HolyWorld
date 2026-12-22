@@ -109,10 +109,14 @@ U0 HwWeather(HwWorld *w) {
 U0 HwMove(HwWorld *w) {
   I64 goal,q;
   if (!w->leg) return;
+  if (w->waiting && w->failedRoute==w->revision+1) {
+    w->delay++; return;
+  }
   goal=w->camp[w->leg==1];
   q=HwNext(w,w->pos,goal);
   if (q<0) {
     if (!w->waiting) HwEvent(w,5,w->pos);
+    w->failedRoute=w->revision+1;
     w->waiting=1; w->delay++; return;
   }
   if (w->waiting) HwEvent(w,6,w->pos);

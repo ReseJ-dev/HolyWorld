@@ -119,7 +119,11 @@ U0 VillageHw(CDC *d,HwWorld *w,I64 i,I64 z) {
   I64 a=36+2*z,base=y-45-4*z;
   if (x< -90 || x>1114 || y< -70 || base>816) return;
   FieldHw(d,x,base,z,w->crop[i]);
-  CottageHw(d,x,y,z,i,t);
+  if (w->city[i]) {
+    CottageHw(d,x-45,y-24,z,i%2,t);
+    CottageHw(d,x+45,y-24,z,i%2,t);
+  }
+  CottageHw(d,x,y,z,i%2,t);
   for(j=0;j<MinI64(4,w->families[i]);j++) {
     u=x-28-z-j*12; v=y+9-Abs((t+j*5)%24-12);
     PersonHw(d,u,v,i,t/2+j);
@@ -129,9 +133,9 @@ U0 VillageHw(CDC *d,HwWorld *w,I64 i,I64 z) {
   for(j=0;j<MinI64(4,w->wood[i]/4);j++)
     LogHw(d,x+a-9,y+7-j*4,17);
   FillHw(d,x-64,y+34,128,22,0);
-  FillHw(d,x-63,y+35,3,20,12-i*3);
+  FillHw(d,x-63,y+35,3,20,12-(i%2)*3);
   d->color=15;
-  LabelHw(d,x/2-28,y/2+19,"G%d W%d",w->grain[i],w->wood[i]);
+  LabelHw(d,x/2-28,y/2+19,"V%d F%d",i+1,w->families[i]);
 }
 U0 WagonHw(CDC *d,HwWorld *w) {
   I64 x=2*XHw(w->pos),y=2*YHw(w->pos),i,j,u,v,flip=1;

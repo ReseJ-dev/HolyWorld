@@ -68,6 +68,13 @@ U0 DisplayHw() {
   toolHw=2; DrawHw(Fs,dc);
   if (PanelHw(540,268)!='[' || PanelHw(600,268)!=']') return;
   if (PanelHw(550,170)!='b' || PanelHw(550,372)!=CH_ESC) return;
+  toolHw=0; historyHw=1;
+  HwUntil(&game,144000);
+  for(z=4;z<=16;z*=2) {
+    zoomHw=z; FocusHw(game.camp[game.towns-1]);
+    DrawHw(Fs,dc);
+  }
+  toolHw=2; DrawHw(Fs,dc);
   "Framebuffer %dx%d, pitch %d, zoom checks %d, subpixel pairs %d\n",
     dc->width,dc->height,dc->width_internal,n,detail;
   if (n==3 && (HW_SCALE==1 || detail>100) &&

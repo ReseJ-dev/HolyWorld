@@ -85,6 +85,30 @@ U0 TestHw() {
   CheckHw(!toolHw && !game.closed && !game.count,"discard draft");
   toolHw=2; EditKeyHw('e');
   CheckHw(game.closed && game.count==1 && originHw.due[0]==61,"apply draft");
+  HwInit(&game); game.choices=4;
+  AdvanceHw(180);
+  CheckHw(game.oracle==3 && game.count==1 && game.delay==24,"oracle rain");
+  CheckHw(HwReplayFrom(&originHw,&game,&played),"oracle replay");
+  HwUntil(&played,180);
+  CheckHw(!MemCmp(&game,&played,sizeof(HwWorld)),"same oracle result");
+  HwInit(&game); game.choices=8;
+  AdvanceHw(1440);
+  CheckHw(game.grain[0]==0 && game.oracle==4,"blight");
+  HwInit(&game); game.choices=18;
+  AdvanceHw(180);
+  CheckHw(game.oracle==2 || game.oracle==5,"only selected options");
+  HwInit(&game); stopHw=67; AdvanceHw(180);
+  CheckHw(game.tick==67,"batch stops on replay tick"); stopHw=-1;
+  HwInit(&game); followHw=0; AdvanceHw(30*1440);
+  CheckHw(cxHw+128*cyHw==game.camp[game.home[0]],"camera follows family");
+  historyHw=1;
+  for(i=game.stories-1;i>=0;i--) if (game.who[i]==0) break;
+  CheckHw(i>=0,"family history");
+  if (i>=0) {
+    offsetHw=game.stories-1-i; JumpHw(0);
+    CheckHw(cxHw+128*cyHw==game.site[i] && followHw<0,"historical location");
+    JumpHw(0,TRUE); CheckHw(followHw==0,"follow by click");
+  }
   "Checked economy, isolation, snapshots, replay and editor. Errors: %d\n",errors;
   if (!errors) "HOLYWORLD_TESTS_PASS\n";
 }
