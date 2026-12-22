@@ -1,7 +1,10 @@
-param([ValidateSet('Smoke','Sync','Test','Negative','Replay','Play')]$Mode='Test')
+param([ValidateSet('Smoke','Sync','Test','Negative','Replay','Play')]$Mode='Test',[switch]$Classic)
 $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot\.."
-$root=(Resolve-Path .local/runtime).Path
+$folder='.local/runtime-hd'
+if ($Classic) {$folder='.local/runtime'}
+if (!(Test-Path "$folder/aiwnios.exe")) {throw 'Build HD with tools/setup.ps1 or use -Classic for the original runtime'}
+$root=(Resolve-Path $folder).Path
 $exe=Join-Path $root aiwnios.exe
 $files=git ls-files -- '*.HC'
 if ($LASTEXITCODE -or !$files) {throw 'No tracked HolyC sources'}

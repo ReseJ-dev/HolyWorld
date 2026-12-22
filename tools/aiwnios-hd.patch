@@ -1,0 +1,156 @@
+diff --git a/Src/KernelA.HH b/Src/KernelA.HH
+index c85842d5..3fc7cac3 100644
+--- a/Src/KernelA.HH
++++ b/Src/KernelA.HH
+@@ -3737,8 +3737,8 @@ public class CTextGlbls
+ #define FONT_WIDTH	8
+ #define FONT_HEIGHT	8
+ 
+-#define GR_WIDTH	640
+-#define GR_HEIGHT	480
++#define GR_WIDTH	1280
++#define GR_HEIGHT	960
+ 
+ //z-vals less than zero are in front of scrn and not drawn.
+ //we want to shift all Z-vals into a drawable range.
+diff --git a/c/windows.c b/c/windows.c
+index 33940ef2..f58cd63b 100644
+--- a/c/windows.c
++++ b/c/windows.c
+@@ -37,8 +37,10 @@ static SDL_mutex *screen_mutex;
+ static int64_t screen_ready = 0, screen_update_in_progress = 0;
+ static uint32_t packed_palette[256];
+ static _Atomic int palette_dirty = 1;
+-static uint8_t prev_indexed[480][640];
+-static uint32_t cached_rgba[480][640];
++#define HW_SCREEN_W 1280
++#define HW_SCREEN_H 960
++static uint8_t prev_indexed[HW_SCREEN_H][HW_SCREEN_W];
++static uint32_t cached_rgba[HW_SCREEN_H][HW_SCREEN_W];
+ static int prev_frame_valid = 0;
+ // Set before tearing SDL down.  The worker core can still be inside
+ // UpdateScreen()/SDL_PushEvent() when the main thread stops draining SDL
+@@ -125,7 +127,7 @@ static void _DrawWindowNew(void) {
+   SDL_SetHintWithPriority(SDL_HINT_ALLOW_ALT_TAB_WHILE_GRABBED, "1",
+                           SDL_HINT_OVERRIDE);
+   window = SDL_CreateWindow("AIWNIOS", SDL_WINDOWPOS_UNDEFINED,
+-                            SDL_WINDOWPOS_UNDEFINED, 640, 480,
++                            SDL_WINDOWPOS_UNDEFINED, HW_SCREEN_W, HW_SCREEN_H,
+                             SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+   if (!window)
+     SdlDie("Failed to create window.");
+@@ -134,10 +136,10 @@ static void _DrawWindowNew(void) {
+ #endif
+   SDL_SetWindowKeyboardGrab(window,
+                             sdl_window_grab_enable ? SDL_TRUE : SDL_FALSE);
+-  screen = SDL_CreateRGBSurface(0, 640, 480, 8, 0, 0, 0, 0);
++  screen = SDL_CreateRGBSurface(0, HW_SCREEN_W, HW_SCREEN_H, 8, 0, 0, 0, 0);
+   if (!screen)
+     SdlDie("Failed to create surface.");
+-  SDL_SetWindowMinimumSize(window, 640, 480);
++  SDL_SetWindowMinimumSize(window, HW_SCREEN_W / 2, HW_SCREEN_H / 2);
+   SDL_ShowCursor(SDL_DISABLE);
+   /* Under SDL_VIDEODRIVER=dummy (e.g. headless Windows CI), requesting the
+    * default renderer probes D3D11 and can trigger driver SEH exceptions on a
+@@ -157,7 +159,7 @@ static void _DrawWindowNew(void) {
+ static void UpdateViewPort(void) {
+   int w, h, margin_x = 0, margin_y = 0, w2, h2;
+   SDL_GetWindowSize(window, &w, &h);
+-  float ratio = 640. / 480;
++  float ratio = (float)HW_SCREEN_W / HW_SCREEN_H;
+   if (w > h * ratio) {
+     h2 = h;
+     w2 = ratio * h;
+@@ -221,7 +223,7 @@ static void _UpdateScreen(char *px, int64_t w, int64_t h, int64_t w_internal) {
+     return;
+   }
+   // The exported entry point accepts arbitrary w/h; never overrun the
+-  // fixed 640x480 surface (the standard caller always passes 640,480).
++  // allocated screen surface.
+   if (w < 0 || w > screen->pitch)
+     w = screen->pitch;
+   if (h < 0 || h > screen->h)
+@@ -266,7 +268,7 @@ static void _UpdateScreen(char *px, int64_t w, int64_t h, int64_t w_internal) {
+   }
+ #if defined(__EMSCRIPTEN__)
+   int any_dirty = !prev_frame_valid || pal_dirty;
+-  if (!any_dirty && w <= 640 && h <= 480) {
++  if (!any_dirty && w <= HW_SCREEN_W && h <= HW_SCREEN_H) {
+     for (idx = 0; idx != h; idx++) {
+       if (memcmp(prev_indexed[idx], px + idx * w_internal, (size_t)w) != 0) {
+         any_dirty = 1;
+@@ -282,7 +284,7 @@ static void _UpdateScreen(char *px, int64_t w, int64_t h, int64_t w_internal) {
+     for (idx = 0; idx != h; idx++) {
+       const char *srow = px + idx * w_internal;
+       memcpy(dst, srow, (size_t)w);
+-      if (w <= 640 && h <= 480)
++      if (w <= HW_SCREEN_W && h <= HW_SCREEN_H)
+         memcpy(prev_indexed[idx], srow, (size_t)w);
+       dst += screen->pitch;
+     }
+@@ -302,10 +304,10 @@ static void _UpdateScreen(char *px, int64_t w, int64_t h, int64_t w_internal) {
+       }
+       SDL_UnlockTexture(screen_texture);
+     }
+-    prev_frame_valid = (w <= 640 && h <= 480);
++    prev_frame_valid = (w <= HW_SCREEN_W && h <= HW_SCREEN_H);
+   }
+ #else
+-  if (screen->w == 640 && screen->h == 480 && w <= 640 && h <= 480) {
++  if (screen->w == HW_SCREEN_W && screen->h == HW_SCREEN_H && w <= HW_SCREEN_W && h <= HW_SCREEN_H) {
+     /* Track dirty scanlines against the last uploaded frame so unchanged frames
+      * skip both palette expansion and texture upload, and partial updates only
+      * expand & upload the changed row span [min_y..max_y]. */
+@@ -346,7 +348,7 @@ static void _UpdateScreen(char *px, int64_t w, int64_t h, int64_t w_internal) {
+     if (min_y <= max_y && w > 0) {
+       SDL_Rect dirty = {0, (int)min_y, (int)w, (int)(max_y - min_y + 1)};
+       SDL_UpdateTexture(screen_texture, &dirty, &cached_rgba[min_y][0],
+-                        640 * (int)sizeof(uint32_t));
++                        HW_SCREEN_W * (int)sizeof(uint32_t));
+     }
+     if (w > 0 && h > 0)
+       prev_frame_valid = 1;
+@@ -841,20 +843,20 @@ static int SDLCALL MSCallback(void *d, SDL_Event *e) {
+       else if (x >= view_port.x + view_port.w)
+         x2 = 639;
+       else
+-        x2 = (x - view_port.x) * 640. / view_port.w;
++        x2 = (x - view_port.x) * (float)HW_SCREEN_W / view_port.w;
+       if (y < view_port.y)
+         y2 = 0;
+       else if (y >= view_port.y + view_port.h)
+         y2 = 479;
+       else
+-        y2 = (y - view_port.y) * 480. / view_port.h;
++        y2 = (y - view_port.y) * (float)HW_SCREEN_H / view_port.h;
+       SetWriteNP(1);
+       if (SDL_GetRelativeMouseMode()) {
+         if (e->type != SDL_MOUSEMOTION) // Wierd stuff happens
+-          FFI_CALL_TOS_4(ms_cb, 640 / 2, 480 / 2, z, state);
++          FFI_CALL_TOS_4(ms_cb, HW_SCREEN_W / 2, HW_SCREEN_H / 2, z, state);
+         else
+-          FFI_CALL_TOS_4(ms_cb, e->motion.xrel + 640 / 2,
+-                         e->motion.yrel + 480 / 2, z, state);
++          FFI_CALL_TOS_4(ms_cb, e->motion.xrel + HW_SCREEN_W / 2,
++                         e->motion.yrel + HW_SCREEN_H / 2, z, state);
+       } else
+         FFI_CALL_TOS_4(ms_cb, x2, y2, z, state);
+     }
+@@ -889,7 +891,7 @@ void InputLoop(void *ul) {
+       case SDL_USEREVENT:
+         switch (e.user.code) {
+         case USER_CODE_UPDATE:
+-          _UpdateScreen(e.user.data1, 640, 480, (int64_t)(intptr_t)e.user.data2);
++          _UpdateScreen(e.user.data1, HW_SCREEN_W, HW_SCREEN_H, (int64_t)(intptr_t)e.user.data2);
+           break;
+         case USER_CODE_DRAW_WIN_NEW:
+           _DrawWindowNew();
+@@ -913,7 +915,7 @@ void EMInputLoopRun(void *ul) {
+     case SDL_USEREVENT:
+       switch (e.user.code) {
+       case USER_CODE_UPDATE:
+-        _UpdateScreen(e.user.data1, 640, 480, (int64_t)(intptr_t)e.user.data2);
++        _UpdateScreen(e.user.data1, HW_SCREEN_W, HW_SCREEN_H, (int64_t)(intptr_t)e.user.data2);
+         break;
+       case USER_CODE_DRAW_WIN_NEW:
+         _DrawWindowNew();
