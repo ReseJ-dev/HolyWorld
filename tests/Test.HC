@@ -1,0 +1,44 @@
+#include "T:/Civ/src/World.HC"
+#include "T:/Civ/src/Save.HC"
+HwWorld a,b;
+I64 errors=0;
+U0 CheckHw(Bool ok,U8 *label) {
+  if (!ok) {errors++; "FAIL %s\n",label;}
+}
+U0 TestHw() {
+  I64 i;
+  U8 *x="T:/Civ/tests/testA.sav",*y="T:/Civ/tests/testB.sav";
+  HwInit(&a); HwQueue(&a,54,HW_RAIN);
+  for(i=1;i<=156;i++) {
+    HwStep(&a);
+    CheckHw(a.grain[0]+a.grain[1]+a.load==44+a.harvest-a.food-a.seeds,"grain");
+    CheckHw(a.wood[0]+a.wood[1]+a.logs==18+a.cut-a.built,"wood");
+    if (i==65) {
+      CheckHw(a.waiting && a.load==8 && a.pos%128==53,"wait with cargo");
+      CheckHw(HwSlotIO(&a,TRUE,x,y),"save");
+    }
+  }
+  CheckHw(a.delay==24 && a.arrived==112 && a.returned==152,"round trip");
+  CheckHw(HwSlotIO(&b,FALSE,x,y) && b.tick==65,"load");
+  HwUntil(&b,156);
+  CheckHw(!MemCmp(&a,&b,sizeof(HwWorld)),"full state after load");
+  HwInit(&a); a.closed=1;
+  HwUntil(&a,180);
+  CheckHw(!a.contact && !a.departed && HwNext(&a,a.pos,a.camp[1])<0,"isolation");
+  HwInit(&a); a.closed=1; HwQueue(&a,60,HW_OPEN);
+  HwUntil(&a,59); HwSlotIO(&a,TRUE,x,y); HwSlotIO(&b,FALSE,x,y);
+  HwUntil(&a,140);
+  for(i=0;i<10;i++) HwUntil(&b,b.tick+8);
+  HwStep(&b);
+  "contact %d rev %d\n",a.contact,a.revision;
+  CheckHw(a.departed==84 && a.contact==124 && a.revision==1 && a.status[0]==1,"open once");
+  CheckHw(!MemCmp(&a,&b,sizeof(HwWorld)),"schedule at 8x");
+  HwInit(&a); a.grain[0]=0; HwUntil(&a,150);
+  CheckHw(!a.harvest || !a.grain[0],"no seeds");
+  CheckHw(!a.departed,"no phantom trade");
+  HwInit(&a); a.families[0]=0; HwUntil(&a,150);
+  CheckHw(!a.cart && !a.departed,"no workers");
+  if (!errors) "HOLYWORLD_TESTS_PASS\n";
+}
+TestHw;
+ExitAiwnios;
