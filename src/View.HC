@@ -312,6 +312,22 @@ U0 EditKeyHw(I64 ch) {
     if (HwScenario(&draft,FALSE)) {cmdHw=HwPending(&draft); noticeHw="Start loaded";}
   }
 }
+// Literal indexing can read a whole word in Aiwnios. Use a typed byte pointer.
+I64 ButtonHw(U8 *keys,I64 i) {return keys[i];}
+I64 PanelHw(I64 x,I64 sc) {
+  if (toolHw==2) {
+    if (sc>=48 && sc<156) return ButtonHw("\tcgwfp",(sc-48)/18);
+    if (sc>=162 && sc<234) return ButtonHw("bokr",(sc-162)/18);
+    if (sc>=242 && sc<296) return ButtonHw("t]x",(sc-242)/18);
+    if (sc>=304 && sc<340) return ButtonHw("sl",(sc-304)/18);
+    if (sc>=346 && sc<364) return 'e';
+    if (sc>=364 && sc<382) return CH_ESC;
+  } else if (sc>=250 && sc<394) {
+    if (sc>=298 && sc<314 && x>=575) return 'l';
+    return ButtonHw("rbosndeqv",(sc-250)/16);
+  }
+  return 0;
+}
 U0 HwPlay() {
   I64 ch,sc,msg,i,p,x,y;
   F64 next=tS;
@@ -322,25 +338,12 @@ U0 HwPlay() {
   InitViewHw;
   Fs->draw_it=&DrawHw;
   while (TRUE) {
-    msg=ScanMsg(&ch,&sc,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
+    msg=ScanMsg(&ch,&sc,(1<<MSG_KEY_DOWN)|(1<<MSG_MS_L_DOWN));
     if (msg==MSG_MS_L_DOWN) {
       ch/=HW_SCALE; sc/=HW_SCALE;
     }
     if (msg==MSG_MS_L_DOWN && ch>=512 && sc>=24 && sc<408) {
-      if (toolHw==2) {
-        if (sc>=48 && sc<156) {
-          i=(sc-48)/18; ch="\tcgwfp"[i];
-        } else if (sc>=162 && sc<234) ch="bokr"[(sc-162)/18];
-        else if (sc>=242 && sc<296) ch="t]x"[(sc-242)/18];
-        else if (sc>=304 && sc<340) ch="sl"[(sc-304)/18];
-        else if (sc>=346 && sc<382) ch="e\x1B"[(sc-346)/18];
-        else ch=0;
-      } else {
-        if (sc>=250 && sc<394) {
-          if (sc>=298 && sc<314 && ch>=575) ch='l';
-          else ch="rbosndeqv"[(sc-250)/16];
-        } else ch=0;
-      }
+      ch=PanelHw(ch,sc);
       sc=0; msg=MSG_KEY_DOWN;
     }
     if (msg==MSG_MS_L_DOWN && ch<512 && sc>=24 && sc<408) {

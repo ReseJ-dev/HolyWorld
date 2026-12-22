@@ -5,6 +5,7 @@
 U0 DisplayHw() {
   CDC *dc=DCNew(GR_WIDTH,GR_HEIGHT);
   I64 x,y,n=0,detail=0,z;
+  if (PanelHw(550,356)!='e' || PanelHw(600,306)!='l') return;
   HwInit(&game);
   InitViewHw;
   for(z=4;z<=16;z*=2) {
@@ -22,6 +23,7 @@ U0 DisplayHw() {
   }
   MemCpy(&draft,&game,sizeof(HwWorld));
   toolHw=2; DrawHw(Fs,dc);
+  if (PanelHw(550,170)!='b' || PanelHw(550,372)!=CH_ESC) return;
   "Framebuffer %dx%d, pitch %d, zoom checks %d, subpixel pairs %d\n",
     dc->width,dc->height,dc->width_internal,n,detail;
   if (n==3 && (HW_SCALE==1 || detail>100) &&
