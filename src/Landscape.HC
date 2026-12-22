@@ -11,6 +11,7 @@ I64 PatternHw(I64 n) {
   return ((n>>11)^n)&0xFFFF;
 }
 CDC *landHw,*pineHw[9];
+I64 rippleCountHw,rippleXHw[HW_N],rippleYHw[HW_N],rippleSeedHw[HW_N];
 U8 savedTilesHw[HW_N];
 I64 prevCXHw=-1,prevCYHw,prevZHw,prevAHw,prevBHw;
 U0 MakeFirHw(I64 z,I64 style,I64 slot) {
@@ -45,6 +46,7 @@ U0 MakeFirHw(I64 z,I64 style,I64 slot) {
 U0 InitLandscapeHw() {
   I64 i;
   landHw=DCNew(1024,768);
+  landHw->flags|=DCF_NO_TRANSPARENTS;
   for(i=0;i<3;i++) {
     MakeFirHw(4,i,i); MakeFirHw(8,i,3+i); MakeFirHw(16,i,6+i);
   }
@@ -123,11 +125,17 @@ U0 BakeHw(HwWorld *w,I64 z,I64 camX,I64 camY) {
   if (z==8) slot=3;
   if (z==16) slot=6;
   MemSet(landHw->body,0,1024*768);
+  rippleCountHw=0;
   for(y=0;y<768;y+=n)
     for(x=0;x<1024;x+=n) {
       u=camX+(x-512)/n; v=camY+(y-384)/n;
       if (u>=0 && u<128 && v>=0 && v<128) {
         p=v*128+u; k=w->terrain[p];
+        if (k==1 && u>0 && u<127 && WaterHw(w,p-1) && WaterHw(w,p+1)) {
+          rippleXHw[rippleCountHw]=x;
+          rippleYHw[rippleCountHw]=y+48;
+          rippleSeedHw[rippleCountHw++]=PatternHw(p);
+        }
         FillHw(landHw,x,y,n,n,2);
         GrassHw(landHw,x,y,n,p,k==4);
         if (!k && v==64 && w->camp[0]/128==64 && w->camp[1]/128==64 &&
@@ -204,25 +212,19 @@ U0 FordHw(CDC *d,HwWorld *w,I64 x,I64 y,I64 n) {
   }
 }
 U0 LandscapeHw(CDC *d,HwWorld *w,I64 z) {
-  I64 n=2*z,x,y,u,v,p,h,t=w->tick/2;
+  I64 n=2*z,x,y,u,v,i,h,t=w->tick/2;
   if (prevCXHw!=cxHw || prevCYHw!=cyHw || prevZHw!=z ||
       prevAHw!=w->camp[0] || prevBHw!=w->camp[1] ||
       MemCmp(savedTilesHw,w->terrain,HW_N)) BakeHw(w,z,cxHw,cyHw);
   GrBlot(d,0,48,landHw);
-  for(y=0;y<768;y+=n)
-    for(x=0;x<1024;x+=n) {
-      u=cxHw+(x-512)/n; v=cyHw+(y-384)/n;
-      if (u>=0 && u<128 && v>=0 && v<128) {
-        p=v*128+u;
-        if (w->terrain[p]==1) {
-          h=PatternHw(p);
-          if ((h+t/3)%5<2 && WaterHw(w,p-1) && WaterHw(w,p+1)) {
-            u=x+1+(h+t)%MaxI64(2,n/3); v=y+48+2+(h/5+t)%(n-4);
-            FillHw(d,u,v,n/3,1,11); PxHw(d,u+n/3,v-1,9);
-          }
-        }
-      }
+  for(i=0;i<rippleCountHw;i++) {
+    h=rippleSeedHw[i];
+    if ((h+t/3)%5<2) {
+      u=rippleXHw[i]+1+(h+t)%MaxI64(2,n/3);
+      v=rippleYHw[i]+2+(h/5+t)%(n-4);
+      FillHw(d,u,v,n/3,1,11); PxHw(d,u+n/3,v-1,9);
     }
+  }
   x=2*XHw(HW_FORD)-2*n; y=2*YHw(HW_FORD);
   if (y>=48 && y<816 && x<1024 && x+5*n>0) FordHw(d,w,x,y,n);
 }

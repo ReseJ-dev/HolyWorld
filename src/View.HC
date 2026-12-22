@@ -81,7 +81,6 @@ U0 DrawHw(CTask *task,CDC *dc) {
   HwWorld *w=&game;
   if (!task) return;
   if (toolHw==2) w=&draft;
-  BoxHw(dc,0,0,640,480,0);
   if (HW_SCALE==2) {
     LandscapeHw(dc,w,z);
     VillageHw(dc,w,0,z); VillageHw(dc,w,1,z);
@@ -90,6 +89,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
     BoxHw(dc,0,408,640,72,0);
   }
   else {
+    BoxHw(dc,0,0,640,480,0);
     for(y=0;y<384;y+=z)
       for(x=0;x<512;x+=z) {
         u=cxHw+(x-256)/z; v=cyHw+(y-192)/z;
