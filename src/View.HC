@@ -64,6 +64,7 @@ U0 BoxHw(CDC *dc,I64 x,I64 y,I64 a,I64 b,I64 c) {
 I64 XHw(I64 p) {return 256+(p%128-cxHw)*zoomHw;}
 I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
 #include "T:/Civ/src/Landscape.HC"
+#include "T:/Civ/src/Village.HC"
 U0 InitViewHw() {
   InitGlyphsHw;
   if (HW_SCALE==2) InitLandscapeHw;
@@ -74,7 +75,13 @@ U0 DrawHw(CTask *task,CDC *dc) {
   if (!task) return;
   if (toolHw==2) w=&draft;
   BoxHw(dc,0,0,640,480,0);
-  if (HW_SCALE==2) LandscapeHw(dc,w,z);
+  if (HW_SCALE==2) {
+    LandscapeHw(dc,w,z);
+    VillageHw(dc,w,0,z); VillageHw(dc,w,1,z);
+    WagonHw(dc,w);
+    if (w->wet || toolHw==1) RainHw(dc,w);
+    BoxHw(dc,0,408,640,72,0);
+  }
   else {
   for(y=0;y<384;y+=z)
     for(x=0;x<512;x+=z) {
@@ -108,7 +115,6 @@ U0 DrawHw(CTask *task,CDC *dc) {
         if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
       }
     }
-  }
   for(i=0;i<2;i++) {
     x=XHw(w->camp[i]); y=YHw(w->camp[i]);
     if (x>30 && x<480 && y>65 && y<365) {
@@ -123,20 +129,6 @@ U0 DrawHw(CTask *task,CDC *dc) {
       BoxHw(dc,x+5,y-6,4,5,1);
       BoxHw(dc,x-10,y-6,4,5,1);
       for(j=0;j<8;j++) BoxHw(dc,x-14+j,y-10-j,28-2*j,1,12-3*i);
-      if (HW_SCALE==2) {
-        dc->color=0;
-        GrLine(dc,2*x-29,2*y-19,2*x-12,2*y-36);
-        GrLine(dc,2*x-12,2*y-36,2*x+11,2*y-36);
-        GrLine(dc,2*x+11,2*y-36,2*x+28,2*y-19);
-        for(j=-20;j<=20;j+=5)
-          GrLine(dc,2*x+j,2*y-24,2*x+j-3,2*y-20);
-        dc->color=7;
-        GrLine(dc,2*x-25,2*y-18,2*x+23,2*y-18);
-        for(j=0;j<8;j++) {
-          dc->color=6;
-          GrLine(dc,2*x-44+12*j,2*y-75,2*x-44+12*j,2*y-42);
-        }
-      }
       for(j=0;j<MinI64(4,w->families[i]);j++) {
         u=x-21+j*6; v=y-4-Abs((w->tick+j*5)%24-12);
         BoxHw(dc,u,v,3,3,15);
@@ -166,6 +158,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
         GrLine(dc,x*HW_SCALE,y*HW_SCALE,x*HW_SCALE+1,(y+4)*HW_SCALE-1);
       }
     }
+  }
   }
   BoxHw(dc,0,0,640,24,1); BoxHw(dc,512,24,128,384,8);
   dc->color=15;
