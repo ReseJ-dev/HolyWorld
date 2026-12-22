@@ -62,6 +62,38 @@ U0 BoxHw(CDC *dc,I64 x,I64 y,I64 a,I64 b,I64 c) {
 }
 I64 XHw(I64 p) {return 256+(p%128-cxHw)*zoomHw;}
 I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
+U0 PineHw(CDC *dc,I64 x,I64 y,I64 z) {
+  I64 i,r,j;
+  x=2*x+z; y=2*y+48+2*z-1;
+  dc->color=6; GrRect(dc,x-1,y-z,3,z);
+  dc->color=0; GrRect(dc,x+2,y-z,1,z);
+  for(i=0;i<z*2;i++) {
+    r=MinI64(z-1,i/3+i%(z/2)/2);
+    j=y-2*z-z/2+i;
+    dc->color=0; GrRect(dc,x-r,j,2*r+1,1);
+    dc->color=10; GrRect(dc,x-r,j,r+1,1);
+    if (r>1) {dc->color=2; GrRect(dc,x,j,r,1);}
+  }
+}
+// Round land/water corners without moving the ford or changing passability.
+U0 BankHw(CDC *dc,HwWorld *w,I64 p,I64 x,I64 y,I64 z) {
+  I64 i,j,side=0,edge=0;
+  if (p<128 || p>=HW_N-128 || p%128==0 || p%128==127) return;
+  if (w->terrain[p-1]==1) side=-1;
+  if (w->terrain[p+1]==1) side=1;
+  if (w->terrain[p-128]==1) edge=-1;
+  if (w->terrain[p+128]==1) edge=1;
+  if (!side || !edge) return;
+  x*=2; y=2*y+48;
+  if (edge>0) y+=2*z-1;
+  for(i=0;i<z;i++) {
+    j=x;
+    if (side>0) j+=z+i;
+    dc->color=9; GrRect(dc,j,y-i*edge,z-i,1);
+    if (side<0) j+=z-i-1;
+    dc->color=0; GrPlot(dc,j,y-i*edge);
+  }
+}
 U0 DrawHw(CTask *task,CDC *dc) {
   I64 x,y,p,i,j,k,c,z=zoomHw,u,v;
   HwWorld *w=&game;
@@ -90,18 +122,13 @@ U0 DrawHw(CTask *task,CDC *dc) {
           BoxHw(dc,x,y+25,z,1,14);
           BoxHw(dc,x,y+23+z,z,1,14);
         }
-        if (k==2) {
+        if (HW_SCALE==2 && !k && Abs(u-64)<10) BankHw(dc,w,p,x,y,z);
+        if (k==2 && HW_SCALE==2) PineHw(dc,x,y,z);
+        else if (k==2) {
           BoxHw(dc,x+z/2,y+24,2,z,6);
           BoxHw(dc,x,y+24,z-1,z/2+1,0);
           BoxHw(dc,x+1,y+23,z-2,z/2,10);
           BoxHw(dc,x+z/2-1,y+21,2,3,10);
-          if (HW_SCALE==2) {
-            dc->color=0;
-            GrLine(dc,2*x,2*y+48+z,2*x+z,2*y+41);
-            dc->color=10;
-            GrLine(dc,2*x+z,2*y+41,2*x+2*z-2,2*y+48+z);
-            dc->color=14; GrPlot(dc,2*x+z-1,2*y+45);
-          }
         }
         if (k==1 && (p+w->tick/4)%5==0) BoxHw(dc,x,y+26,z/2,1,11);
         if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
