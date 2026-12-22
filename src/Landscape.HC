@@ -31,10 +31,11 @@ U0 MakeFirHw(I64 z,I64 style,I64 slot) {
       r=MinI64(z-1,(i*(z*2+t*z/2))/(span*4)+i%3/2);
       j=x+(t%2)*(style-1);
       FillHw(d,j-r,y+i,2*r+1,1,0);
-      if (i<span-2 && r) {
+      if (i<span-1 && r) {
         FillHw(d,j-r,y+i,2*r,1,2);
         FillHw(d,j-r,y+i,1+r/2,1,10);
         if (r>2 && i%3==0) FillHw(d,j+1,y+i,r-1,1,3);
+        if (z==4) PxHw(d,j,y+i,10);
         if (r>2 && i%3==1) PxHw(d,j-1,y+i,10);
       }
     }
@@ -62,7 +63,10 @@ U0 GrassHw(CDC *d,I64 x,I64 y,I64 n,I64 seed,Bool fertile) {
     } else if (h%7<2) {
       PxHw(d,a,b,10); PxHw(d,a+1,b-1,10);
       if (h%4==0) {PxHw(d,a-2,b-1,10); PxHw(d,a-1,b,10);}
-      if (h%59==0) {PxHw(d,a,b-2,14); PxHw(d,a+1,b-2,15);}
+      if (h%29==0) {
+        FillHw(d,a-1,b-3,3,2,15); PxHw(d,a,b-2,14);
+        PxHw(d,a-2,b,14); PxHw(d,a+2,b-1,15);
+      }
     } else if (h%67==0) {
       FillHw(d,a-1,b,4,2,8); FillHw(d,a,b-1,2,1,7);
     }
@@ -124,12 +128,10 @@ U0 BakeHw(HwWorld *w,I64 z,I64 camX,I64 camY) {
       u=camX+(x-512)/n; v=camY+(y-384)/n;
       if (u>=0 && u<128 && v>=0 && v<128) {
         p=v*128+u; k=w->terrain[p];
-        {
-          FillHw(landHw,x,y,n,n,2);
-          GrassHw(landHw,x,y,n,p,k==4);
-          if (!k && v==64 && w->camp[0]/128==64 && w->camp[1]/128==64 &&
-              p>w->camp[0] && p<w->camp[1]) TrackHw(landHw,x,y,n,p);
-        }
+        FillHw(landHw,x,y,n,n,2);
+        GrassHw(landHw,x,y,n,p,k==4);
+        if (!k && v==64 && w->camp[0]/128==64 && w->camp[1]/128==64 &&
+            p>w->camp[0] && p<w->camp[1]) TrackHw(landHw,x,y,n,p);
       }
     }
   for(y=0;y<768;y+=n) {
@@ -184,10 +186,20 @@ U0 FordHw(CDC *d,HwWorld *w,I64 x,I64 y,I64 n) {
       FillHw(d,u-1,v-5,4,2,14);
     }
     if (HwBlocked(w)) {
-      LineHw(d,u-3,y-3,u+3,y+n-1,0);
-      LineHw(d,u+3,y-3,u-3,y+n-1,0);
-      LineHw(d,u-2,y-3,u+4,y+n-1,12);
-      LineHw(d,u+4,y-3,u-2,y+n-1,12);
+      FillHw(d,u-2,y-6,5,n+6,0);
+      FillHw(d,u-1,y-6,3,n+5,6);
+      FillHw(d,u-7,y-14,15,15,0);
+      FillHw(d,u-6,y-13,13,13,4);
+      for(j=-1;j<=1;j++) {
+        LineHw(d,u-4+j,y-11,u+4+j,y-3,15);
+        LineHw(d,u+4+j,y-11,u-4+j,y-3,15);
+      }
+      if (w->depth>2) {
+        for(j=0;j<6;j++) {
+          v=(w->tick+j*7)%(n+9);
+          FillHw(d,u+(1-i*2)*(j*2+4),y+v-4,3,1,11);
+        }
+      }
     }
   }
 }

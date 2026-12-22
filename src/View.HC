@@ -36,6 +36,12 @@ U0 InitGlyphsHw() {
         g->body[j+16]=g->body[j+17]=WHITE;
       }
       // Preserve thin stems, fill diagonal joins at native resolution.
+      if (e && a!=d && b!=c) {
+        if (!a && !b) g->body[j]=TRANSPARENT;
+        if (!a && !c) g->body[j+1]=TRANSPARENT;
+        if (!d && !b) g->body[j+16]=TRANSPARENT;
+        if (!d && !c) g->body[j+17]=TRANSPARENT;
+      }
       if (!e && a!=d && b!=c) {
         if (a && b) g->body[j]=WHITE;
         if (a && c) g->body[j+1]=WHITE;
@@ -65,6 +71,7 @@ I64 XHw(I64 p) {return 256+(p%128-cxHw)*zoomHw;}
 I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
 #include "T:/Civ/src/Landscape.HC"
 #include "T:/Civ/src/Village.HC"
+#include "T:/Civ/src/Hud.HC"
 U0 InitViewHw() {
   InitGlyphsHw;
   if (HW_SCALE==2) InitLandscapeHw;
@@ -83,86 +90,91 @@ U0 DrawHw(CTask *task,CDC *dc) {
     BoxHw(dc,0,408,640,72,0);
   }
   else {
-  for(y=0;y<384;y+=z)
-    for(x=0;x<512;x+=z) {
-      u=cxHw+(x-256)/z; v=cyHw+(y-192)/z;
-      if (u>=0 && u<128 && v>=0 && v<128) {
-        p=v*128+u; k=w->terrain[p];
-        c=2;
-        if (k==1) {
-          c=1;
-          if (u>0 && u<127 && (w->terrain[p-1]!=1 || w->terrain[p+1]!=1)) c=9;
+    for(y=0;y<384;y+=z)
+      for(x=0;x<512;x+=z) {
+        u=cxHw+(x-256)/z; v=cyHw+(y-192)/z;
+        if (u>=0 && u<128 && v>=0 && v<128) {
+          p=v*128+u; k=w->terrain[p];
+          c=2;
+          if (k==1) {
+            c=1;
+            if (u>0 && u<127 && (w->terrain[p-1]!=1 || w->terrain[p+1]!=1)) c=9;
+          }
+          if (k==4) c=10;
+          if (k==3) {c=6; if (HwBlocked(w)) c=9;}
+          BoxHw(dc,x,y+24,z,z,c);
+          if (!k && v==64 && w->camp[0]/128==64 && w->camp[1]/128==64 &&
+              p>w->camp[0] && p<w->camp[1]) {
+            BoxHw(dc,x,y+25,z,z-2,6);
+            BoxHw(dc,x+1,y+26,2,1,7);
+          }
+          if (k==3 && !HwBlocked(w)) {
+            BoxHw(dc,x,y+25,z,1,14);
+            BoxHw(dc,x,y+23+z,z,1,14);
+          }
+          if (k==2) {
+            BoxHw(dc,x+z/2,y+24,2,z,6);
+            BoxHw(dc,x,y+24,z-1,z/2+1,0);
+            BoxHw(dc,x+1,y+23,z-2,z/2,10);
+            BoxHw(dc,x+z/2-1,y+21,2,3,10);
+          }
+          if (k==1 && (p+w->tick/4)%5==0) BoxHw(dc,x,y+26,z/2,1,11);
+          if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
         }
-        if (k==4) c=10;
-        if (k==3) {c=6; if (HwBlocked(w)) c=9;}
-        BoxHw(dc,x,y+24,z,z,c);
-        if (!k && v==64 && w->camp[0]/128==64 && w->camp[1]/128==64 &&
-            p>w->camp[0] && p<w->camp[1]) {
-          BoxHw(dc,x,y+25,z,z-2,6);
-          BoxHw(dc,x+1,y+26,2,1,7);
+      }
+    for(i=0;i<2;i++) {
+      x=XHw(w->camp[i]); y=YHw(w->camp[i]);
+      if (x>30 && x<480 && y>65 && y<365) {
+        c=0; if (w->crop[i]) c=10;
+        if (w->crop[i]>=3) c=14;
+        BoxHw(dc,x-26,y-40,52,22,0);
+        BoxHw(dc,x-25,y-39,50,20,6);
+        for(j=0;j<8;j++) BoxHw(dc,x-23+j*6,y-38,3,18,c);
+        BoxHw(dc,x-13,y-10,27,18,0);
+        BoxHw(dc,x-12,y-10,24,16,15);
+        BoxHw(dc,x-4,y-4,6,10,6);
+        BoxHw(dc,x+5,y-6,4,5,1);
+        BoxHw(dc,x-10,y-6,4,5,1);
+        for(j=0;j<8;j++) BoxHw(dc,x-14+j,y-10-j,28-2*j,1,12-3*i);
+        for(j=0;j<MinI64(4,w->families[i]);j++) {
+          u=x-21+j*6; v=y-4-Abs((w->tick+j*5)%24-12);
+          BoxHw(dc,u,v,3,3,15);
+          BoxHw(dc,u-1,v+3,5,4,12-3*i);
+          BoxHw(dc,u+(w->tick%2),v+7,2,2,0);
         }
-        if (k==3 && !HwBlocked(w)) {
-          BoxHw(dc,x,y+25,z,1,14);
-          BoxHw(dc,x,y+23+z,z,1,14);
-        }
-        if (k==2) {
-          BoxHw(dc,x+z/2,y+24,2,z,6);
-          BoxHw(dc,x,y+24,z-1,z/2+1,0);
-          BoxHw(dc,x+1,y+23,z-2,z/2,10);
-          BoxHw(dc,x+z/2-1,y+21,2,3,10);
-        }
-        if (k==1 && (p+w->tick/4)%5==0) BoxHw(dc,x,y+26,z/2,1,11);
-        if (!k && p%7==0) BoxHw(dc,x+1,y+26,2,1,10);
+        for(j=0;j<MinI64(10,w->grain[i]/4);j++)
+          BoxHw(dc,x-20+j*4,y+11,3,5,14);
+        BoxHw(dc,x-30,y+20,66,12,0);
+        dc->color=15;
+        LabelHw(dc,x-28,y+22,"G%d W%d",w->grain[i],w->wood[i]);
       }
     }
-  for(i=0;i<2;i++) {
-    x=XHw(w->camp[i]); y=YHw(w->camp[i]);
-    if (x>30 && x<480 && y>65 && y<365) {
-      c=0; if (w->crop[i]) c=10;
-      if (w->crop[i]>=3) c=14;
-      BoxHw(dc,x-26,y-40,52,22,0);
-      BoxHw(dc,x-25,y-39,50,20,6);
-      for(j=0;j<8;j++) BoxHw(dc,x-23+j*6,y-38,3,18,c);
-      BoxHw(dc,x-13,y-10,27,18,0);
-      BoxHw(dc,x-12,y-10,24,16,15);
-      BoxHw(dc,x-4,y-4,6,10,6);
-      BoxHw(dc,x+5,y-6,4,5,1);
-      BoxHw(dc,x-10,y-6,4,5,1);
-      for(j=0;j<8;j++) BoxHw(dc,x-14+j,y-10-j,28-2*j,1,12-3*i);
-      for(j=0;j<MinI64(4,w->families[i]);j++) {
-        u=x-21+j*6; v=y-4-Abs((w->tick+j*5)%24-12);
-        BoxHw(dc,u,v,3,3,15);
-        BoxHw(dc,u-1,v+3,5,4,12-3*i);
-        BoxHw(dc,u+(w->tick%2),v+7,2,2,0);
-      }
-      for(j=0;j<MinI64(10,w->grain[i]/4);j++)
-        BoxHw(dc,x-20+j*4,y+11,3,5,14);
-      BoxHw(dc,x-30,y+20,66,12,0);
-      dc->color=15;
-      LabelHw(dc,x-28,y+22,"G%d W%d",w->grain[i],w->wood[i]);
+    x=XHw(w->pos); y=YHw(w->pos);
+    if (w->cart && x>=0 && x<492 && y>30 && y<390) {
+      BoxHw(dc,x,y,15,8,6);
+      if (w->load) BoxHw(dc,x+1,y-4,12,6,14);
+      if (w->logs) BoxHw(dc,x+1,y-4,12,6,7);
+      BoxHw(dc,x+1,y+7,4,4,0); BoxHw(dc,x+10,y+7,4,4,0);
     }
-  }
-  x=XHw(w->pos); y=YHw(w->pos);
-  if (w->cart && x>=0 && x<492 && y>30 && y<390) {
-    BoxHw(dc,x,y,15,8,6);
-    if (w->load) BoxHw(dc,x+1,y-4,12,6,14);
-    if (w->logs) BoxHw(dc,x+1,y-4,12,6,7);
-    BoxHw(dc,x+1,y+7,4,4,0); BoxHw(dc,x+10,y+7,4,4,0);
-  }
-  if (w->wet || toolHw==1) {
-    for(i=0;i<80;i++) {
-      x=XHw(HW_FORD)-64+(i*53)%128;
-      y=32+(i*37+w->tick*5)%108;
-      if (x>=0 && x<510) {
-        dc->color=11;
-        GrLine(dc,x*HW_SCALE,y*HW_SCALE,x*HW_SCALE+1,(y+4)*HW_SCALE-1);
+    if (w->wet || toolHw==1) {
+      for(i=0;i<80;i++) {
+        x=XHw(HW_FORD)-64+(i*53)%128;
+        y=32+(i*37+w->tick*5)%108;
+        if (x>=0 && x<510) {
+          dc->color=11;
+          GrLine(dc,x*HW_SCALE,y*HW_SCALE,x*HW_SCALE+1,(y+4)*HW_SCALE-1);
+        }
       }
     }
-  }
   }
   BoxHw(dc,0,0,640,24,1); BoxHw(dc,512,24,128,384,8);
+  if (HW_SCALE==2) {
+    HeaderHw(dc);
+    if (toolHw!=2) ControlsHw(dc,w);
+    FooterHw(dc,w);
+  }
   dc->color=15;
-  LabelHw(dc,88,8,"YEAR %d  S%d  DAY %d   TICK %d   %dx",w->tick/1440+1,w->tick/360%4+1,w->tick/12%30+1,w->tick,speedHw);
+  LabelHw(dc,88+32*(HW_SCALE-1),8,"YEAR %d  S%d  DAY %d   TICK %d   %dx",w->tick/1440+1,w->tick/360%4+1,w->tick/12%30+1,w->tick,speedHw);
   if (pauseHw) LabelHw(dc,420,8,"PAUSED");
   LabelHw(dc,520,40,"RIVER VALLEY");
   LabelHw(dc,520,64,"West  %d G",w->grain[0]);
@@ -195,6 +207,7 @@ U0 DrawHw(CTask *task,CDC *dc) {
   LabelHw(dc,520,384,"V Replay");
   if (toolHw==2) {
     BoxHw(dc,512,24,128,384,1);
+    if (HW_SCALE==2) EditorChromeHw(dc);
     dc->color=15;
     LabelHw(dc,520,36,"EDIT  CAMP %d",campHw+1);
     LabelHw(dc,520,54,"Tab Switch");
