@@ -1,6 +1,7 @@
 #include "T:/Civ/src/World.HC"
 #include "T:/Civ/src/Save.HC"
 #include "T:/Civ/src/Scenario.HC"
+#include "T:/Civ/src/View.HC"
 HwWorld a,b,played;
 I64 errors=0;
 U0 CheckHw(Bool ok,U8 *label) {
@@ -77,6 +78,14 @@ U0 TestHw() {
   CheckHw(HwReplayFrom(&b,&a,&played),"start replay");
   HwUntil(&played,180);
   CheckHw(!MemCmp(&a,&played,sizeof(HwWorld)),"replay live interventions");
+  HwInit(&game); MemCpy(&draft,&game,sizeof(HwWorld));
+  toolHw=2; EditKeyHw('b'); EditKeyHw('o'); EditKeyHw(']');
+  CheckHw(draft.closed && draft.due[0]==61 && !game.closed && !game.count,"draft isolated");
+  EditKeyHw(CH_ESC);
+  CheckHw(!toolHw && !game.closed && !game.count,"discard draft");
+  toolHw=2; EditKeyHw('e');
+  CheckHw(game.closed && game.count==1 && originHw.due[0]==61,"apply draft");
+  "Checked economy, isolation, snapshots, replay and editor. Errors: %d\n",errors;
   if (!errors) "HOLYWORLD_TESTS_PASS\n";
 }
 TestHw;

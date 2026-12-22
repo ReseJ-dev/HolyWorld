@@ -16,6 +16,7 @@ I64 YHw(I64 p) {return 216+(p/128-cyHw)*zoomHw;}
 U0 DrawHw(CTask *task,CDC *dc) {
   I64 x,y,p,i,j,k,c,z=zoomHw,u,v;
   HwWorld *w=&game;
+  if (!task) return;
   if (toolHw==2) w=&draft;
   BoxHw(dc,0,0,640,480,0);
   for(y=0;y<384;y+=z)
@@ -214,6 +215,23 @@ U0 HwPlay() {
   Fs->draw_it=&DrawHw;
   while (TRUE) {
     msg=ScanMsg(&ch,&sc,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
+    if (msg==MSG_MS_L_DOWN && ch>=512 && sc>=24 && sc<408) {
+      if (toolHw==2) {
+        if (sc>=48 && sc<156) {
+          i=(sc-48)/18; ch="\tcgwfp"[i];
+        } else if (sc>=162 && sc<234) ch="bokr"[(sc-162)/18];
+        else if (sc>=242 && sc<296) ch="t]x"[(sc-242)/18];
+        else if (sc>=304 && sc<340) ch="sl"[(sc-304)/18];
+        else if (sc>=346 && sc<382) ch="e\x1B"[(sc-346)/18];
+        else ch=0;
+      } else {
+        if (sc>=250 && sc<394) {
+          if (sc>=298 && sc<314 && ch>=575) ch='l';
+          else ch="rbosndeqv"[(sc-250)/16];
+        } else ch=0;
+      }
+      sc=0; msg=MSG_KEY_DOWN;
+    }
     if (msg==MSG_MS_L_DOWN && ch<512 && sc>=24 && sc<408) {
       x=cxHw+ch/zoomHw-256/zoomHw;
       y=cyHw+(sc-24)/zoomHw-192/zoomHw;
@@ -222,6 +240,9 @@ U0 HwPlay() {
         noticeHw="Invalid tile";
         if (x>=0 && x<128 && y>=0 && y<128 && HwBrush(&draft,p,brushHw,campHw))
           noticeHw="Placed";
+      } else if (toolHw==1) {
+        if (HwQueue(&game,game.tick+1,HW_RAIN)) toolHw=0;
+        else noticeHw="Queue full";
       } else {
         selHw=2;
         for(i=0;i<2;i++)
@@ -258,10 +279,7 @@ U0 HwPlay() {
       if (ch=='r') toolHw=1;
       if (ch==CH_SHIFT_ESC) toolHw=0;
       if (ch=='\n' && toolHw==1) {HwQueue(&game,game.tick+1,HW_RAIN); toolHw=0;}
-      if (ch=='b') {
-        if (toolHw==2) game.closed=!game.closed;
-        else HwQueue(&game,game.tick+1,HW_CLOSE-game.closed);
-      }
+      if (ch=='b') HwQueue(&game,game.tick+1,HW_CLOSE-game.closed);
       if (ch=='o') HwQueue(&game,game.tick+60,HW_OPEN);
       if (ch=='s') {
         noticeHw="Save failed";
